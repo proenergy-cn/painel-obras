@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2933">
+<title>PRÉ APR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PRÉ APR">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="topbar">
+  <button id="btnVoltar" class="icon" aria-label="Voltar" hidden>&#8592;</button>
+  <img class="logo" src="img/logo.png" alt="Proenergy">
+  <div class="titulo"><b>PRÉ APR</b><span id="subtitulo">Enel CE</span></div>
+  <button id="btnConfig" class="icon" aria-label="Configurações">&#9881;</button>
+</header>
+
+<main id="telaLogin" class="tela" hidden>
+  <div class="login">
+    <img src="img/logo.png" alt="Proenergy" class="login-logo">
+    <h2>PRÉ APR</h2>
+    <p class="ajuda">Entre com o mesmo usuário e senha do app Localiza Obras.</p>
+    <div class="campo"><label>Usuário</label><input id="loginUsuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-transform:none" placeholder="nome.sobrenome"></div>
+    <div class="campo"><label>Senha</label>
+      <div class="senha"><input id="loginSenha" type="password" autocomplete="current-password" style="text-transform:none"><button id="verSenha" type="button" class="icon" aria-label="Mostrar senha">👁</button></div></div>
+    <div id="loginMsg" class="aviso" hidden></div>
+    <button id="btnEntrar" class="primario grande">Entrar</button>
+  </div>
+  <footer class="credito">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</footer>
+</main>
+
+<main id="telaLista" class="tela" hidden>
+  <button id="btnNova" class="primario grande">+ Nova PRÉ APR</button>
+  <div id="statusSync"></div>
+  <h3 class="secao-titulo">Formulários salvos</h3>
+  <div id="lista"></div>
+  <footer class="credito">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</footer>
+</main>
+
+<main id="telaForm" class="tela" hidden>
+  <div id="form"></div>
+  <footer class="credito">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</footer>
+  <div class="acoes-fixas">
+    <button id="btnGerar" class="primario">Gerar PDF</button>
+  </div>
+</main>
+
+<main id="telaConfig" class="tela" hidden>
+  <h3 class="secao-titulo">Este celular</h3>
+  <div id="configCelular"></div>
+  <h3 class="secao-titulo">Assinaturas salvas</h3>
+  <p class="ajuda">A assinatura aparece nos campos <b>Ass. Viabilizador</b> e <b>Ass. Aprovador</b> quando o nome é escolhido. Toque em <b>Desenhar</b> para gravar a assinatura real com o dedo.</p>
+  <div id="listaAss"></div>
+  <footer class="credito">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</footer>
+  <p class="versao">Formulário Enel GRI-EDBR-WKI-GRI-0026 · Anexo 1 · Vs.7 - 25/09/2026<br>App versão <span id="versaoApp"></span></p>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box">
+    <div id="modalConteudo"></div>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/fontkit.umd.min.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  if ('serviceWorker' in navigator) {
+    let tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha) toast('App atualizado. A nova versão vale na próxima abertura.', 4000); tinha = true; });
+  }
+  const instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (instalado) return;
+  const dica = document.createElement('div'); dica.className = 'dica-instalar';
+  if (EH_IOS) {
+    dica.innerHTML = '<b>Instale no iPhone:</b> toque em <b>Compartilhar</b> (quadrado com seta ⬆︎) e depois em <b>Adicionar à Tela de Início</b>. Use sempre pelo ícone: assim os rascunhos ficam guardados.';
+    ['#telaLogin', '#telaLista'].forEach(t => document.querySelector(t).prepend(dica.cloneNode(true)));
+  } else {
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault(); dica.innerHTML = '<b>Instale o app</b> neste aparelho para usar sem o navegador. ';
+      const b = document.createElement('button'); b.className = 'primario'; b.textContent = 'Instalar';
+      b.onclick = () => { e.prompt(); document.querySelectorAll('.dica-instalar').forEach(d => d.remove()); }; dica.append(b);
+      ['#telaLogin', '#telaLista'].forEach(t => { const c = dica.cloneNode(true); c.querySelector('button').onclick = b.onclick; document.querySelector(t).prepend(c); });
+    });
+  }
+})();
+</script>
+</body>
+</html>
