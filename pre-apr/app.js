@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.4.1-web';
+const VERSAO = '1.4.3-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -754,15 +754,68 @@ const HTTP_PEND = {};
 window.__httpResp = (id, status, texto) => { const p = HTTP_PEND[id]; if (!p) return; delete HTTP_PEND[id];
   if (status >= 200 && status < 300) { try { p.res(JSON.parse(texto)); } catch (e) { p.rej(new Error('resposta inválida do servidor')); } }
   else p.rej(new Error(status ? 'HTTP ' + status : 'sem conexão com o servidor')); };
-function httpPost(url, obj){
+// O iPhone às vezes bloqueia o POST para o Google ("Load failed"). Nesse caso o app passa a usar:
+//  - script (GET com callback) para login, IDs e eventos   - formulário escondido para o PDF, conferido depois
+let MODO_ALT = false;
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function jsonp(url, obj, ms = 30000){
+  return new Promise((res, rej) => {
+    const cb = '__jp' + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement('script');
+    const limpar = () => { clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); };
+    const t = setTimeout(() => { limpar(); rej(new Error('sem conexão com o servidor (tempo esgotado)')); }, ms);
+    window[cb] = r => { limpar(); res(r); };
+    sc.onerror = () => { limpar(); rej(new Error('sem conexão com o servidor (script)')); };
+    sc.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'cb=' + cb + '&d=' + encodeURIComponent(JSON.stringify(obj));
+    document.head.append(sc);
+  });
+}
+function postFormulario(url, obj){
+  return new Promise(res => {
+    const nm = '__fp' + Date.now(), ifr = document.createElement('iframe'), f = document.createElement('form'), i = document.createElement('input');
+    ifr.name = nm; ifr.style.display = 'none'; f.method = 'POST'; f.action = url; f.target = nm; f.style.display = 'none';
+    i.type = 'hidden'; i.name = 'd'; i.value = JSON.stringify(obj); f.append(i); document.body.append(ifr, f);
+    let fim = false; const acabou = () => { if (fim) return; fim = true; setTimeout(() => { f.remove(); ifr.remove(); }, 2000); res(); };
+    ifr.onload = acabou; setTimeout(acabou, 180000); f.submit();
+  });
+}
+async function viaAlternativa(url, obj){
+  if (obj.acao === 'enviar') {
+    await postFormulario(url, obj);
+    const conf = Object.assign({}, obj, { acao: 'conferir_envio' }); delete conf.pdf;
+    for (let i = 0; i < 10; i++) {
+      const r = await jsonp(url, conf);
+      if (!r || !r.ok) return r;
+      if (r.chegou) return { ok: true, url: r.url };
+      await espera(3000);
+    }
+    throw new Error('sem conexão com o servidor (PDF não confirmado)');
+  }
+  if (obj.eventos && obj.eventos.length) {      // a URL tem limite: manda os eventos em partes
+    const fila = obj.eventos.slice(); obj = Object.assign({}, obj, { eventos: [] });
+    while (fila.length) {
+      const parte = fila.splice(0, 12);
+      if (!fila.length && obj.acao === 'eventos') { obj.eventos = parte; break; }
+      const r = await jsonp(url, Object.assign({}, obj, { acao: 'eventos', eventos: parte }));
+      if (!r || !r.ok) return r;
+    }
+  }
+  return jsonp(url, obj);
+}
+async function httpPost(url, obj){
   const corpo = JSON.stringify(obj);
   if (Android && Android.http) return new Promise((res, rej) => {
     const id = 'r' + Date.now() + Math.random().toString(36).slice(2);
     HTTP_PEND[id] = { res, rej }; Android.http(id, url, corpo);
   });
-  return fetch(url, { method:'POST', body: corpo, headers:{ 'Content-Type':'text/plain;charset=utf-8' } })
-    .catch(() => { throw new Error('sem conexão com o servidor'); })
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  if (MODO_ALT) return viaAlternativa(url, obj);
+  let r;
+  try { r = await fetch(url, { method:'POST', body: corpo, headers:{ 'Content-Type':'text/plain;charset=utf-8' } }); }
+  catch (e) {
+    try { MODO_ALT = true; return await viaAlternativa(url, obj); }
+    catch (e2) { MODO_ALT = false; throw new Error('sem conexão com o servidor (' + (e && e.message || e) + ' / ' + (e2 && e2.message || e2) + ')'); }
+  }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
 }
 async function servidor(){ return (await DB.cfgGet('servidor')) || SERVIDOR_PADRAO; }
 async function aparelho(){
@@ -827,7 +880,7 @@ async function fazerLogin(){
     await renderLista(); mostrar('lista'); toast('Bem-vindo, ' + r.nome);
     sincronizar(true);
   } catch (e) {
-    msg.textContent = /conex/.test(e.message) ? 'Sem conexão. O primeiro acesso precisa de internet.' : e.message; msg.hidden = false;
+    msg.textContent = /conex/.test(e.message) ? 'Não consegui falar com o servidor. Confira a internet e tente de novo. Detalhe: ' + e.message.replace(/^sem conexão com o servidor\s*/,'') : e.message; msg.hidden = false;
   } finally { bt.disabled = false; bt.textContent = 'Entrar'; }
 }
 async function sair(){
@@ -868,8 +921,12 @@ function sincronizar(silencioso){
     try { await enviarEventos(); } catch (e) { if (!(await DB.cfgGet('sessao'))) return { ok:false, erro:'acesso negado' }; }
     try {   // 1) completa a reserva de IDs
       const pool = (await DB.cfgGet('ids')) || [];
-      const r = await chamar('reservar', { tem: pool.length });
-      if (r.ids && r.ids.length) await DB.cfgSet('ids', pool.concat(r.ids));
+      const usadosLocais = async () => (await DB.all()).filter(f => f.id && !f.enviado).map(f => Number(f.id));
+      const r = await chamar('reservar', { tem: pool.length, v2: true, usados: await usadosLocais() });
+      if (Array.isArray(r.ids)) {          // o servidor manda a lista completa deste aparelho
+        const usados = await usadosLocais();
+        await DB.cfgSet('ids', r.ids.map(Number).filter(i => usados.indexOf(i) < 0));
+      }
     } catch (e) { erro = e; }
     if (!erro) {   // 2) envia os PDFs pendentes
       for (const f of await DB.all()) {
