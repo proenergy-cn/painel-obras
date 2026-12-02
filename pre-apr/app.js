@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.4.3-web';
+const VERSAO = '1.4.5-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -8,6 +8,14 @@ const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabn
 const NOMES_VIAB = ['PAULO ROBERTO','FRANCINEUDO SILVA','ROBSON LEITE','DANIEL SALDANHA','LUCIVAN FELIX',
   'FRANCISCO WAGNER','RODRIGO CASTRO','NATANAEL SANTIAGO','JOSÉ CLEILTON','MAURICIO CASTRO'];
 const CONTRATOS = ['JA10180334','JA10166010'];
+// BR0 de cada responsável (no PDF vai sem o prefixo "BR0", que já está impresso no formulário)
+const BR0S = { 'MAURICIO CASTRO':'604561183', 'PAULO ROBERTO':'802741373', 'FRANCINEUDO SILVA':'895027283', 'ROBSON LEITE':'021900673',
+  'DANIEL SALDANHA':'010685133', 'LUCIVAN FELIX':'939003093', 'FRANCISCO WAGNER':'712499663', 'RODRIGO CASTRO':'014523793',
+  'NATANAEL SANTIAGO':'028124023', 'JOSÉ CLEILTON':'798316213' };
+function aplicarBR0(){
+  const v = BR0S[atual && atual.resp_viab]; if (!v) return;
+  atual.br0 = v; const i = document.querySelector('[data-req="br0"]'); if (i) i.value = v;
+}
 const APROVADORES = ['FRANCINEUDO SILVA','PAULO ROBERTO','FRANCISCO WAGNER','JOSÉ CLEILTON','MAURICIO CASTRO','ROBSON LEITE','LUCIVAN FELIX'];
 const APROV_ANTIGOS = { 'FRANCINEUDO':'FRANCINEUDO SILVA','PAULO':'PAULO ROBERTO','WAGNER':'FRANCISCO WAGNER','CLEILTON':'JOSÉ CLEILTON','MAURICIO':'MAURICIO CASTRO','ROBSON':'ROBSON LEITE','LUCIVAN':'LUCIVAN FELIX' };
 const FIXOS = { empresa:'PROENERGY', gestor:'CARLOS GLEUBERTTON', cui:'135958' };
@@ -240,7 +248,8 @@ async function abrir(uid){ atual = await DB.get(uid); renderForm(); mostrar('for
 function setv(k, v){ atual[k] = v; agendarSalvar(); }
 function renderForm(){
   const box = $('#form'); box.innerHTML = ''; SIGS_UI.length = 0;
-  if (!LIVRE && atual.resp_viab !== DONO) { atual.resp_viab = DONO; atual.ass_viab = DONO; if (atual.ass_aprov === DONO) atual.ass_aprov = ''; }
+  if (!LIVRE && atual.resp_viab !== DONO) { atual.resp_viab = DONO; atual.ass_viab = DONO; if (atual.ass_aprov === DONO) atual.ass_aprov = ''; atual.br0 = BR0S[DONO] || atual.br0; }
+  if (!atual.br0 && BR0S[atual.resp_viab]) atual.br0 = BR0S[atual.resp_viab];
   if (!atual.exec_lv && !atual.lv_vao_menor && !atual.lv_vao_maior && !atual.lv_na && !atual.pdfPendente && !atual.enviado) { atual.lv_na = true; atual._lvAuto = true; }
   for (const s of SCHEMA) {
     const card = el('section',{class:'card', 'data-quando': s.quando || null}, el('h2',{}, s.sec));
@@ -382,8 +391,9 @@ async function pintarAss(prev, nome){
 }
 function onMudou(k){
   if (k === 'diretoria' || k === 'gerencia') atualizarAuto();
-  if (k === 'resp_viab') {   // a assinatura do viabilizador é sempre a do responsável
+  if (k === 'resp_viab') {   // a assinatura do viabilizador é sempre a do responsável; o BR0 vem junto
     atual.ass_viab = atual.resp_viab;
+    aplicarBR0();
     if (atual.ass_aprov && atual.ass_aprov === atual.resp_viab) atual.ass_aprov = '';
     for (const u of SIGS_UI) {
       if (u.auto) pintarAss(u.prev, atual.ass_viab);
@@ -514,6 +524,7 @@ async function bytesDeURL(src){ if (src.startsWith('data:')) { const b = atob(sr
 function valorPDF(f, k){
   let v = f[k];
   if (k === 'data') return dataBR(v);
+  if (k === 'br0' && v) return String(v).toUpperCase().replace(/^\s*BR0\s*/,'').trim();
   if (v === undefined || v === null) return '';
   return String(v).toUpperCase().replace(/\r/g,'');
 }
@@ -552,7 +563,7 @@ function desenharTexto(page, d, txt, fontes){
       if (linhas.length > 2) { linhas = linhas.slice(0, 2); let u = linhas[1];
         while (u && font.widthOfTextAtSize(u + '…', size) > larg) u = u.slice(0, -1); linhas[1] = u + '…'; }
       const n2 = linhas.length, cy = (d.top + d.bot) / 2, desc = size * 0.3;
-      const cor2 = PDFLib.rgb(...d.color);
+      const cor2 = PDFLib.rgb(0, 0, 0)   /* preenchimento sempre preto */;
       linhas.forEach((ln, i) => {
         const w = font.widthOfTextAtSize(ln, size);
         const x = d.h === 'center' ? (d.xl + d.xr) / 2 - w / 2 : d.x0;
@@ -566,7 +577,7 @@ function desenharTexto(page, d, txt, fontes){
   if (d.v === 'center') y0 = d.base + (n - 1) * lh / 2;
   else if (d.v === 'bottom') y0 = d.base + (n - 1) * lh;
   const ajuste = (d.size - size) * 0.35;               // fonte reduzida: mantém o texto centralizado na linha
-  const cor = PDFLib.rgb(...d.color);
+  const cor = PDFLib.rgb(0, 0, 0)   /* preenchimento sempre preto */;
   linhas.forEach((ln, i) => {
     const w = font.widthOfTextAtSize(ln, size);
     const x = d.h === 'center' ? (d.xl + d.xr) / 2 - w / 2 : d.x0;
@@ -672,6 +683,7 @@ async function acaoGerar(forcar){
       el('div',{class:'bts'}, el('button',{class:'primario', onclick: fecharModal}, 'OK')))); return; }
     atual.resp_viab = atual.ass_viab = DONO;
   }
+  if (!atual.br0 && BR0S[atual.resp_viab]) atual.br0 = BR0S[atual.resp_viab];
   await salvarAgora();
   const obrig = obrigatorios(atual);
   if (obrig.length) {
@@ -923,7 +935,9 @@ function sincronizar(silencioso){
       const pool = (await DB.cfgGet('ids')) || [];
       const usadosLocais = async () => (await DB.all()).filter(f => f.id && !f.enviado).map(f => Number(f.id));
       const r = await chamar('reservar', { tem: pool.length, v2: true, usados: await usadosLocais() });
-      if (Array.isArray(r.ids)) {          // o servidor manda a lista completa deste aparelho
+      if (Array.isArray(r.ids) && !('novos' in r)) {      // servidor antigo: só manda os novos
+        if (r.ids.length) await DB.cfgSet('ids', pool.concat(r.ids));
+      } else if (Array.isArray(r.ids)) {          // o servidor manda a lista completa deste aparelho
         const usados = await usadosLocais();
         await DB.cfgSet('ids', r.ids.map(Number).filter(i => usados.indexOf(i) < 0));
       }
