@@ -848,7 +848,7 @@ function buscaObra(){
     return;
   }
   let h='<div class="card"><span class="tag">'+esc(o[5])+'</span><h2 style="margin-top:8px">Trabalho '+o[0]+'</h2>'+
-    lin('Município',o[3])+lin('Endereço',o[4])+lin('Cliente',o[6])+lin('Inspetor',o[7])+lin('Projeto',o[8])+
+    (o[10]?'<div class="prot" style="margin:8px 0"><div class="n">Nº da OS/SOB</div><b>'+esc(o[10])+'</b><div class="acoes"><button onclick="copiar(\''+esc(o[10])+'\')">Copiar</button></div></div>':lin('Nº da OS/SOB','não informado na base'))+lin('Município',o[3])+lin('Endereço',o[4])+lin('Cliente',o[6])+lin('Inspetor',o[7])+lin('Projeto',o[8])+
     (o[1]?lin('Coordenada (ponto de entrega)',o[1].toFixed(6)+', '+o[2].toFixed(6)):'')+lin('Contrato',o[9]);
   if(o[1]){
     h+='<a class="btn" href="'+mapa(o[1],o[2])+'" target="_blank">🗺️ Abrir no Google Maps</a>'+apple(o[1],o[2],'Obra '+o[0])+
