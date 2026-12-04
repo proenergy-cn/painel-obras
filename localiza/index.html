@@ -32,6 +32,8 @@ nav{display:flex;margin-top:10px}
 nav button{flex:1;background:none;border:0;color:#b9c2cc;font-size:15px;padding:11px 4px;border-bottom:3px solid transparent;font-weight:600}
 nav button.on{color:#fff;border-bottom-color:#5b9be6}
 main{padding:14px;max-width:640px;margin:0 auto}
+body.vMapa main{max-width:none}
+@media(min-width:900px){body.vMapa main{padding:10px 16px}body.vMapa #map{height:calc(100vh - 215px)}body.vMapa #mapa .leg,body.vMapa #mapInfo,body.vMapa #mapa .aviso{max-width:none}}
 .aba{display:none}.aba.on{display:block}
 .busca{display:flex;gap:8px}
 .busca input{flex:1;font-size:20px;padding:13px 14px;border:1px solid var(--borda);border-radius:10px;background:#fff;min-width:0}
@@ -789,6 +791,7 @@ document.getElementById('versao').textContent='Base de '+D.gerado+' · '+D.obras
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.aba').forEach(x=>x.classList.toggle('on',x.id===b.dataset.a));
+  document.body.classList.toggle('vMapa',b.dataset.a==='mapa');
 });
 document.getElementById('qObra').addEventListener('keydown',e=>{if(e.key==='Enter')buscaObra()});
 document.getElementById('qEq').addEventListener('keydown',e=>{if(e.key==='Enter')buscaEq()});
@@ -1083,6 +1086,7 @@ function verNoMapa(la,lo,rot){
     MAPA.setView([la,lo],17);destaque.openPopup()},60);
 }
 document.querySelector('nav button[data-a=mapa]').addEventListener('click',()=>setTimeout(iniciaMapa,30));
+window.addEventListener('resize',()=>{if(MAPA&&document.body.classList.contains('vMapa'))MAPA.invalidateSize()});
 
 function trocaFundo(){
   if(!CAMADAS)return;const c=CAMADAS;

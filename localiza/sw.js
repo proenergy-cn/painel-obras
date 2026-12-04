@@ -1,5 +1,5 @@
 // Service worker do Localiza Obras: guarda o app e os dados para abrir sem internet
-const VERSAO = 'localiza-web-1.7-cabecalho';
+const VERSAO = 'localiza-web-1.8-mapa-tela-cheia';
 const ARQUIVOS = ['./', './index.html', './dados.js', './linhas.bin', './manifest.webmanifest',
                   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
