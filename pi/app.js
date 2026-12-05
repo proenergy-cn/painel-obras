@@ -5,7 +5,7 @@ const VERSAO = 'PI-1.0.0';
 const TOKEN_PI = 'piPROE-7Qm2xVt9Lk4sWd8N';                 // igual ao do servidor (Codigo.gs)
 const TOKEN_LOGIN = 'tp8MPncpsYXsDEGTNcsDjGQ7';               // servidor da PRÉ APR (mesmo login)
 const SERVIDOR_LOGIN = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';
-const SERVIDOR_PI_PADRAO = '';                               // URL do App da Web do Controle PI (ou colar na engrenagem)
+const SERVIDOR_PI_PADRAO = 'https://script.google.com/macros/s/AKfycbxybOVzxmAx4zWcT2RkK4nYubmZ7at1eouGLO4lTFjsp1nm-uWDkTHS938uAnq0lnag-w/exec';                               // URL do App da Web do Controle PI (ou colar na engrenagem)
 
 // ---------------------------------------------------------------- utilidades
 const $ = s => document.querySelector(s);

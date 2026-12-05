@@ -1,4 +1,4 @@
-const CACHE='pi-babcdce48b';
+const CACHE='pi-c122743e55';
 const ARQS=["app.css", "app.js", "fonts/Carlito-Bold.ttf", "fonts/Carlito-BoldItalic.ttf", "fonts/Carlito-Italic.ttf", "fonts/Carlito-Regular.ttf", "fonts/LiberationSans-Bold.ttf", "fonts/LiberationSans-Regular.ttf", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "img/logo.png", "index.html", "lib/fontkit.umd.min.js", "lib/pdf-lib.min.js", "manifest.webmanifest", "pi-pdf.js", "sgd.js", "tpl/cauda.json", "tpl/cauda_LM.pdf", "tpl/cauda_LV.pdf", "tpl/logo_pi.jpg"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./'].concat(ARQS))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('pi-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
