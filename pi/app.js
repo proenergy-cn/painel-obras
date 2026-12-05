@@ -1,7 +1,7 @@
 /* App PI – Plano de Intervenção · Proenergy / Enel CE
    Lê o SGD (PDF), monta o PI no padrão validado pela Enel, numera, salva no Drive e prepara o e-mail. */
 'use strict';
-const VERSAO = 'PI-1.0.0';
+const VERSAO = 'PI-1.1.0';
 const TOKEN_PI = 'piPROE-7Qm2xVt9Lk4sWd8N';                 // igual ao do servidor (Codigo.gs)
 const TOKEN_LOGIN = 'tp8MPncpsYXsDEGTNcsDjGQ7';               // servidor da PRÉ APR (mesmo login)
 const SERVIDOR_LOGIN = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';
@@ -619,6 +619,42 @@ async function corrigir(numero) {
 }
 
 // ================================================================= E-MAIL DE VALIDAÇÃO
+// PDF de um PI: usa a cópia deste aparelho; se não tiver, remonta a partir dos dados salvos na planilha
+function dataDoTexto(t) { const m = String(t || '').match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) : new Date(); }
+async function pdfDoPI(i) {
+  const loc = await DB.get('pdf', i.numero);
+  if (loc && loc.bytes) return loc;
+  const r = await chamar('abrir', { numero: i.numero });
+  if (!r.dados) throw new Error('PI ' + i.numero + ' sem dados salvos');
+  const p = Object.assign(r.dados, { numero: r.numero });
+  if (r.croqui) p.croqui = { b64: r.croqui, tipo: r.croquiTipo };
+  await tabelas();
+  const bytes = await PIPDF.gerar(PDFLib, fontkit, await assets(), dadosPDF(p, r.numero, dataDoTexto(i.gerado)));
+  const item = { nome: i.arquivo || nomeArquivo(r.numero, p), bytes, ot: p.ot, data: p.dataIni, quando: Date.now() };
+  await DB.set('pdf', i.numero, item);
+  return item;
+}
+// e-mail pronto (.eml) com os PDFs anexados: o Outlook abre como rascunho novo (X-Unsent)
+function b64Linhas(bytes) { return b64(bytes).replace(/.{76}/g, '$&\r\n'); }
+const cabUTF8 = s => '=?UTF-8?B?' + btoa(unescape(encodeURIComponent(s))) + '?=';
+function montarEML({ para, cc, assunto, html, anexos }) {
+  const fr = '----=_PI_' + Date.now().toString(36);
+  const L = [];
+  L.push('X-Unsent: 1', 'MIME-Version: 1.0', 'To: ' + para, 'Cc: ' + cc, 'Subject: ' + cabUTF8(assunto),
+    'Content-Type: multipart/mixed; boundary="' + fr + '"', '', 'This is a multi-part message in MIME format.', '');
+  L.push('--' + fr, 'Content-Type: text/html; charset="utf-8"', 'Content-Transfer-Encoding: base64', '',
+    b64Linhas(new TextEncoder().encode(html)), '');
+  for (const a of anexos) {
+    L.push('--' + fr, 'Content-Type: application/pdf; name="' + a.nome + '"', 'Content-Transfer-Encoding: base64',
+      'Content-Disposition: attachment; filename="' + a.nome + '"', '', b64Linhas(a.bytes), '');
+  }
+  L.push('--' + fr + '--', '');
+  return L.join('\r\n');
+}
+function baixarBlob(nome, blob) {
+  const url = URL.createObjectURL(blob), a = el('a', { href: url, download: nome });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 async function renderEmail(dataSel) {
   mostrar('email');
   const t = $('#telaEmail'); t.innerHTML = '';
@@ -631,26 +667,53 @@ async function renderEmail(dataSel) {
   t.innerHTML = '';
   t.append(el('div', { class: 'card' }, el('h2', {}, 'E-mail de validação'), el('div', { class: 'corpo' },
     campo('Data de execução dos PIs', el('select', { onchange: e => renderEmail(e.target.value) }, datas.map(d => el('option', { value: d, selected: d === dataSel }, d)))),
-    el('p', { class: 'ajuda' }, 'Um e-mail por inspetor, como a Lidiane já envia. Baixe os PDFs, toque em "Abrir e-mail" e anexe os arquivos baixados.'))));
+    el('p', { class: 'ajuda' }, 'Um e-mail por inspetor. Toque em "E-mail pronto com os PDFs": baixa um arquivo de e-mail; abra esse arquivo (clique duas vezes) que o Outlook mostra o e-mail já com destinatário, cópias, assunto e os PDFs anexados. É só conferir e Enviar.'))));
   const doDia = itens.filter(i => i.data === dataSel);
-  // último PDF de cada número
   const porNum = new Map(); doDia.forEach(i => { if (!porNum.has(i.numero)) porNum.set(i.numero, i); });
   const grupos = {};
-  for (const i of porNum.values()) { const k = i.inspetor || 'SEM INSPETOR'; (grupos[k] = grupos[k] || []).push(i); }
+  for (const i of porNum.values()) {
+    const info = inspetorDe(i.inspetor, '');
+    const email = info.email || ((TAB.inspetores || []).find(x => norm(x.NOME) === norm(i.inspetor)) || {}).EMAIL || '';
+    const k = email || i.inspetor || 'SEM INSPETOR';          // mesmo e-mail = um e-mail só
+    (grupos[k] = grupos[k] || { email, nomes: new Set(), lst: [] }).lst.push(i); grupos[k].nomes.add(i.inspetor || '');
+  }
   const [d, m] = (dataSel || '').split('/');
-  for (const [insp, lst] of Object.entries(grupos)) {
-    const info = inspetorDe(insp, '');
-    const email = info.email || ((TAB.inspetores || []).find(x => norm(x.NOME) === norm(insp)) || {}).EMAIL || '';
+  for (const g of Object.values(grupos)) {
+    const lst = g.lst.sort((a, b) => a.numero - b.numero), email = g.email;
     const assunto = `VALIDAR PI ${d}/${m}`, corpo = 'Prezado, segue PI\'S para validação.';
-    const mailto = `mailto:${email}?cc=${encodeURIComponent(C('EMAIL_CC').replace(/\s/g, ''))}&subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
-    t.append(el('div', { class: 'grupo-email' }, el('h4', {}, insp + (email ? ' · ' + email : ' · (sem e-mail cadastrado)')),
-      el('div', { class: 'mini' }, 'Assunto: ' + assunto + ' · Cc: ' + C('EMAIL_CC')),
-      el('ul', {}, lst.sort((a, b) => a.numero - b.numero).map(i => el('li', {}, i.arquivo || ('PI ' + i.numero), ' · ', i.tipo, ' · ', i.municipio))),
-      el('div', { class: 'bts' },
-        el('button', { class: 'secundario', onclick: async () => {
-          for (const i of lst) { const loc = await DB.get('pdf', i.numero); if (loc) baixar(loc.nome, loc.bytes); else if (i.link) window.open(i.link, '_blank'); await espera(400); }
-        } }, lst.length > 1 ? '⬇ Baixar os ' + lst.length + ' PDFs' : '⬇ Baixar o PDF'),
-        el('button', { class: 'primario', onclick: () => { location.href = mailto; } }, '✉ Abrir e-mail'))));
+    const cc = C('EMAIL_CC');
+    const st = el('div', { class: 'mini' });
+    const pegarPDFs = async () => {
+      const out = [];
+      for (const i of lst) { st.textContent = 'Preparando PI ' + i.numero + '…'; out.push(await pdfDoPI(i)); }
+      st.textContent = ''; return out;
+    };
+    const bts = el('div', { class: 'bts' },
+      el('button', { class: 'primario', onclick: async e => {
+        const b = e.currentTarget; b.disabled = true;
+        try {
+          const pdfs = await pegarPDFs();
+          const eml = montarEML({ para: email, cc: cc.replace(/\s*;\s*/g, '; '), assunto,
+            html: '<p>Prezado, segue PI\'S para validação.</p>', anexos: pdfs.map(x => ({ nome: x.nome, bytes: x.bytes })) });
+          baixarBlob(`VALIDAR PI ${d}-${m} ${[...g.nomes].join(' ')}.eml`.replace(/[^\w .\-À-ú]/g, ''), new Blob([eml], { type: 'message/rfc822' }));
+          st.textContent = '✔ E-mail baixado: abra o arquivo .eml (ele aparece nos downloads) para abrir no Outlook com os anexos.';
+        } catch (x) { st.textContent = '✖ ' + x.message; } finally { b.disabled = false; }
+      } }, '✉ E-mail pronto com os PDFs'),
+      el('button', { class: 'secundario', onclick: async () => {
+        try { for (const x of await pegarPDFs()) { baixar(x.nome, x.bytes); await espera(400); } } catch (x) { st.textContent = '✖ ' + x.message; }
+      } }, lst.length > 1 ? '⬇ Só os ' + lst.length + ' PDFs' : '⬇ Só o PDF'));
+    if (navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'a.pdf', { type: 'application/pdf' })] }))
+      bts.append(el('button', { class: 'secundario', onclick: async () => {
+        try {
+          const pdfs = await pegarPDFs();
+          await navigator.share({ title: assunto, text: corpo, files: pdfs.map(x => new File([x.bytes], x.nome, { type: 'application/pdf' })) });
+        } catch (x) { if (x.name !== 'AbortError') st.textContent = '✖ ' + x.message; }
+      } }, '↗ Compartilhar (celular)'));
+    t.append(el('div', { class: 'grupo-email' }, el('h4', {}, [...g.nomes].join(' / ') + (email ? ' · ' + email : ' · (sem e-mail cadastrado)')),
+      el('div', { class: 'mini' }, 'Assunto: ' + assunto + ' · Cc: ' + cc),
+      el('ul', {}, lst.map(i => el('li', {}, i.arquivo || ('PI ' + i.numero), ' · ', i.tipo, ' · ', i.municipio))),
+      bts, st,
+      el('a', { class: 'mini', href: `mailto:${email}?cc=${encodeURIComponent(cc.replace(/\s/g, ''))}&subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}` }, 'abrir e-mail sem anexos (webmail)')));
   }
   if (!Object.keys(grupos).length) t.append(el('div', { class: 'vazio' }, 'Nenhum PI para essa data.'));
 }
