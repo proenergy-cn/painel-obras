@@ -13,7 +13,7 @@ O workflow `.github/workflows/publicar.yml` publica o site sem esta pasta e sem 
 
 Fontes:
 - **Obras**: base técnica `Tecnica proenergy DD-MM-AAAA.xlsx` (SharePoint). Ficam só as obras da Proenergy, contratos
-  Centro Norte (CECO 8411) e Fortaleza (CECO 8350/8431), em **02-Vistoria** ou **04-Em execução** e **sem DATA_ENERGIZACAO**.
+  Centro Norte (CECO 8411) e Fortaleza (CECO 8350/8431), em **02-Vistoria**, **03-Programado** ou **04-Em execução** e **sem DATA_ENERGIZACAO**.
   Energizou, sai na atualização seguinte.
 - **Equipamentos e linhas**: KMZ da Enel. Coloque os KMZ novos (ou de regiões vizinhas) na pasta do Drive
   "Proenergy Automação / 04 LOCALIZA - colocar aqui os KMZ da Enel". Cada KMZ é uma subestação e substitui só ela;

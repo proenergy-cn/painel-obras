@@ -752,7 +752,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <main>
   <section class="aba" id="obra">
     <div class="busca"><input id="qObra" inputmode="numeric" placeholder="Nº do trabalho" autocomplete="off"><button onclick="buscaObra()">Buscar</button></div>
-    <div class="dica">Digite o número do trabalho (ex.: 8741060). Abre o local no Google Maps ou no mapa do próprio app. Obras em vistoria e em execução (ainda não energizadas) dos contratos Centro Norte e Fortaleza.</div>
+    <div class="dica">Digite o número do trabalho (ex.: 8741060). Abre o local no Google Maps ou no mapa do próprio app. Obras em vistoria, programadas e em execução (ainda não energizadas) dos contratos Centro Norte e Fortaleza.</div>
     <div class="aviso">⚠️ A coordenada informada é a do ponto de entrega do cliente, extraída da base técnica Enel, e pode conter erros. Verifique em campo a coerência das informações.</div>
     <div id="rObra"></div>
   </section>
@@ -910,7 +910,7 @@ function buscaObra(){
   const o=OB[q];
   if(!o){
     const sug=D.obras.filter(x=>x[0].startsWith(q)).slice(0,8);
-    R.innerHTML='<div class="card"><h3>Não encontrada</h3>Trabalho '+esc(q)+' não está na base técnica carregada (só obras em vistoria ou em execução, ainda não energizadas, dos contratos Centro Norte e Fortaleza).'+
+    R.innerHTML='<div class="card"><h3>Não encontrada</h3>Trabalho '+esc(q)+' não está na base técnica carregada (só obras em vistoria, programadas ou em execução, ainda não energizadas, dos contratos Centro Norte e Fortaleza).'+
       (sug.length?'<div class="dica">Começam com '+esc(q)+':</div>'+sug.map(x=>'<div class="item"><div class="c"><b>'+x[0]+'</b><small>'+esc(x[3])+' · '+esc(x[5])+'</small></div><button onclick="abrirObra(\''+x[0]+'\')">Abrir</button></div>').join(''):'')+'</div>';
     return;
   }

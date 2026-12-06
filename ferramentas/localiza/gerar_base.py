@@ -3,7 +3,7 @@
 
   OBRAS  (toda semana): da base técnica "Tecnica proenergy DD-MM-AAAA.xlsx" (inteira, do SharePoint), só as obras
          da Proenergy (EMPREITEIRA_EXECUCAO) dos contratos Centro Norte (CECO 8411) e Fortaleza (CECO 8350/8431)
-         em 02-Vistoria ou 04-Em execução e SEM DATA_ENERGIZACAO. Energizou, sai da base na atualização seguinte.
+         em 02-Vistoria, 03-Programado ou 04-Em execução e SEM DATA_ENERGIZACAO. Energizou, sai da base na atualização seguinte.
   EQUIPAMENTOS E LINHAS (quando chegam KMZ novos): cada KMZ é de uma subestação (o <name> do documento, ex. CMB).
          Os KMZ da pasta substituem só as subestações deles; as outras continuam como estavam na base atual.
          Se houver dois KMZ da mesma subestação, vale o mais novo (data do arquivo no Drive).
@@ -24,7 +24,7 @@ import cifrar_localiza as cl   # noqa: E402
 
 CONTRATOS = {8411: "Centro Norte", 8350: "Fortaleza", 8431: "Fortaleza"}
 EMPREITEIRA = "PROENERGY ELETRIFICACOES LTDA"
-ESTADOS = ("02-Vistoria", "04-Em execução")
+ESTADOS = ("02-Vistoria", "03-Programado", "04-Em execução")
 CE_LAT, CE_LON, LIM = (-8.2, -2.5), (-42.2, -37.0), 0.5
 ZONA = 24; LON0 = 6 * ZONA - 183
 A_ = 6378137.0; F_ = 1 / 298.257223563; E2 = F_ * (2 - F_); K0 = 0.9996
