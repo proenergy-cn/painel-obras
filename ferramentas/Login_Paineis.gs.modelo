@@ -1,0 +1,231 @@
+/**
+ * LOGIN DOS PAINÉIS PROENERGY  (geral.html e fechamento.html no GitHub)
+ * Desenvolvido para o supervisor Mauricio Castro — 30/11/2026
+ *
+ * - Usa a MESMA planilha de usuários dos apps (Controle de Acesso - Localiza Obras, aba USUARIOS).
+ *   Só entra nos painéis quem tiver ATIVO = SIM e PAINEL = SIM.
+ * - Cada login, cada abertura de painel e cada senha errada vai para a aba ACESSOS (VERSAO APP = painel).
+ * - Depois do login certo devolve a chave que abre o painel criptografado.
+ * - Ação chave_app (06/12/2026): entrega a chave da base do Localiza Obras (dados.enc/linhas.enc no GitHub)
+ *   para quem tem ATIVO = SIM, conferindo a senha ou o aparelho já usado no app. Ver chaveApp_ abaixo.
+ * - A cada 10 minutos copia a base do fechamento (fechamento_base.enc do GitHub) para a aba BASE
+ *   da planilha CONTROLE FECHAMENTO DE OBRAS (no lugar do antigo IMPORTDATA).
+ *
+ * NÃO compartilhe este código: a CHAVE abaixo abre os painéis.
+ */
+const PLANILHA_USUARIOS   = '173pi_kd-6JjKEI8LCzK1PbypZGpL1nzrA0jhdD-jYJU';
+const PLANILHA_FECHAMENTO = '127TDQLhHjqWXZvZWMbHMRGJhlVqgwtYVCs3wEaVqUBQ';
+const URL_BASE_FECHAMENTO = 'https://raw.githubusercontent.com/proenergy-cn/painel-obras/main/fechamento_base.enc';
+const CHAVE = '__CHAVE__';
+const HORAS_SESSAO = 3;         // depois disso o navegador pede a senha de novo (01/12/2026: 3 horas)
+const MAX_ERROS = 5;            // senhas erradas seguidas -> bloqueio de 15 minutos
+const VERSAO = 'painel-1.1';
+const FUSO = 'America/Fortaleza';
+
+// ------------------------------------------------------------------ App da Web
+function doGet() {
+  return ContentService.createTextOutput('Login dos painéis Proenergy: funcionando.');
+}
+
+function doPost(e) {
+  let r;
+  try {
+    const c = JSON.parse(e.postData.contents || '{}');
+    if (c.acao === 'login') r = login_(c);
+    else if (c.acao === 'chave') r = chave_(c);
+    else if (c.acao === 'chave_app') r = chaveApp_(c);
+    else r = { ok: false, msg: 'Pedido desconhecido.' };
+  } catch (err) {
+    r = { ok: false, msg: 'Erro no servidor de acesso: ' + err.message };
+  }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function login_(c) {
+  const u = String(c.usuario || '').trim().toLowerCase();
+  const cache = CacheService.getScriptCache(), kErro = 'erro_' + u;
+  const erros = Number(cache.get(kErro) || 0);
+  if (erros >= MAX_ERROS) return { ok: false, msg: 'Muitas tentativas erradas. Espere 15 minutos.' };
+  const usr = acharUsuario_(u);
+  if (!usr || String(c.senha || '') !== String(usr.SENHA)) {
+    cache.put(kErro, String(erros + 1), 900);
+    registra_(u, usr ? usr.NOME : '', 'painel: senha errada', c);
+    return { ok: false, msg: 'Usuário ou senha incorretos.' };
+  }
+  const neg = semPermissao_(usr);
+  if (neg) { registra_(u, usr.NOME, 'painel: acesso negado', c); return { ok: false, msg: neg }; }
+  cache.remove(kErro);
+  const ate = Date.now() + HORAS_SESSAO * 36e5;
+  registra_(u, usr.NOME, 'painel: login', c);
+  return { ok: true, nome: usr.NOME, token: criaToken_(u, ate), ate: ate, chave: CHAVE };
+}
+
+function chave_(c) {
+  const t = confereToken_(String(c.token || ''));
+  if (!t) return { ok: false, msg: 'Seu acesso venceu. Entre de novo.' };
+  const usr = acharUsuario_(t.u);
+  const neg = !usr ? 'Usuário não encontrado.' : semPermissao_(usr);
+  if (neg) { registra_(t.u, usr ? usr.NOME : '', 'painel: acesso negado', c); return { ok: false, msg: neg }; }
+  registra_(t.u, usr.NOME, 'painel: abriu', c);
+  return { ok: true, nome: usr.NOME, chave: CHAVE };
+}
+
+function semPermissao_(usr) {
+  if (String(usr.ATIVO).trim().toUpperCase() !== 'SIM') return 'Usuário bloqueado. Fale com o Maurício.';
+  if (String(usr.PAINEL).trim().toUpperCase() !== 'SIM') return 'Seu usuário não tem acesso aos painéis. Fale com o Maurício.';
+  return '';
+}
+
+// ------------------------------------------------------------------ chave da base dos apps (06/12/2026)
+// O Localiza Obras publica a base criptografada no GitHub. Depois do login no app, ele pede aqui a chave:
+//  - logo depois do login: com usuário + senha (a mesma do app);
+//  - quem já estava logado antes da atualização: com usuário + aparelho (o código aleatório que o app criou
+//    no celular e que só aparece na planilha depois de um login certo no app).
+// Basta ATIVO = SIM (não precisa PAINEL = SIM). A chave de cada app é derivada da CHAVE dos painéis, mas não
+// abre os painéis.
+const APPS = { localiza: 'localiza-dados' };
+
+function chaveApp_(c) {
+  const rotulo = APPS[String(c.app || '')];
+  if (!rotulo) return { ok: false, msg: 'App desconhecido.' };
+  const u = String(c.usuario || '').trim().toLowerCase();
+  const cache = CacheService.getScriptCache(), kErro = 'erro_app_' + u;
+  const erros = Number(cache.get(kErro) || 0);
+  if (erros >= MAX_ERROS) return { ok: false, msg: 'Muitas tentativas. Espere 15 minutos.' };
+  const usr = acharUsuario_(u);
+  let ok = false;
+  if (usr && String(usr.ATIVO).trim().toUpperCase() === 'SIM') {
+    if (c.senha) ok = String(c.senha) === String(usr.SENHA);
+    else ok = aparelhoConhecido_(u, usr, String(c.aparelho || '').trim());
+  }
+  if (!ok) {
+    cache.put(kErro, String(erros + 1), 900);
+    registra_(u, usr ? usr.NOME : '', c.app + ': chave negada', c);
+    return { ok: false, msg: usr && String(usr.ATIVO).trim().toUpperCase() !== 'SIM' ? 'Usuário bloqueado. Fale com o Maurício.'
+                                                                                      : 'Acesso não confirmado. Saia do app e entre de novo.' };
+  }
+  cache.remove(kErro);
+  registra_(u, usr.NOME, c.app + ': chave entregue', c);
+  return { ok: true, chave: Utilities.base64Encode(hmac_(txtBytes_(rotulo), Utilities.base64Decode(CHAVE))) };
+}
+
+// o aparelho já entrou no app com este usuário? (cadastro na aba USUARIOS ou eventos do próprio app na aba ACESSOS)
+function aparelhoConhecido_(u, usr, ap) {
+  if (ap.length < 12) return false;
+  if (String(usr.APARELHO || '').trim() === ap) return true;
+  const sh = SpreadsheetApp.openById(PLANILHA_USUARIOS).getSheetByName('ACESSOS');
+  const n = sh.getLastRow();
+  if (n < 2) return false;
+  const v = sh.getRange(2, 1, n - 1, 8).getValues();   // DATA, USUARIO, NOME, EVENTO, DETALHE, APARELHO, MODELO, VERSAO APP
+  for (let i = v.length - 1; i >= 0; i--) {
+    const r = v[i];
+    if (String(r[1]).trim().toLowerCase() !== u || String(r[5]).trim() !== ap) continue;
+    if (/^painel/i.test(String(r[7]))) continue;                       // registros deste servidor não contam
+    if (/errad|recusad|negad|bloque|venc/i.test(String(r[3]))) continue;  // tentativas que falharam não contam
+    return true;
+  }
+  return false;
+}
+
+// ------------------------------------------------------------------ planilha de usuários
+function acharUsuario_(u) {
+  if (!u) return null;
+  const v = SpreadsheetApp.openById(PLANILHA_USUARIOS).getSheetByName('USUARIOS').getDataRange().getValues();
+  const cab = v[0].map(function (h) { return String(h).trim().toUpperCase(); });
+  for (let i = 1; i < v.length; i++) {
+    const o = {};
+    cab.forEach(function (h, j) { o[h] = v[i][j]; });
+    if (String(o.USUARIO).trim().toLowerCase() === u) return o;
+  }
+  return null;
+}
+
+function registra_(u, nome, evento, c) {
+  try {
+    const agora = Utilities.formatDate(new Date(), FUSO, 'dd/MM/yyyy HH:mm:ss');
+    SpreadsheetApp.openById(PLANILHA_USUARIOS).getSheetByName('ACESSOS').appendRow([
+      agora, u, nome || '', evento, String(c.pagina || '').slice(0, 120),
+      String(c.aparelho || '').slice(0, 40), String(c.modelo || '').slice(0, 160), VERSAO, agora]);
+  } catch (e) { /* o registro nunca impede o acesso */ }
+}
+
+// ------------------------------------------------------------------ token da sessão
+function b64url_(b) { return Utilities.base64EncodeWebSafe(b).replace(/=+$/, ''); }
+function assina_(txt) { return b64url_(Utilities.computeHmacSha256Signature(txt, CHAVE + '|token')); }
+function criaToken_(u, ate) {
+  const p = u + '|' + ate;
+  return b64url_(Utilities.newBlob(p).getBytes()) + '.' + assina_(p);
+}
+function confereToken_(t) {
+  const partes = t.split('.');
+  if (partes.length !== 2) return null;
+  let p;
+  try { p = Utilities.newBlob(Utilities.base64DecodeWebSafe(partes[0] + '==='.slice((partes[0].length + 3) % 4))).getDataAsString(); }
+  catch (e) { return null; }
+  if (assina_(p) !== partes[1]) return null;
+  const i = p.lastIndexOf('|'), ate = Number(p.slice(i + 1));
+  if (!(ate > Date.now()) || ate - Date.now() > HORAS_SESSAO * 36e5 + 6e4) return null;   // sessões antigas mais longas também vencem
+  return { u: p.slice(0, i), ate: ate };
+}
+
+// ------------------------------------------------------------------ base do fechamento -> aba BASE
+function atualizarBaseFechamento() {
+  const resp = UrlFetchApp.fetch(URL_BASE_FECHAMENTO + '?t=' + Date.now(), { muteHttpExceptions: true });
+  if (resp.getResponseCode() === 404) { console.log('fechamento_base.enc ainda não publicado'); return; }
+  if (resp.getResponseCode() !== 200) throw new Error('GitHub respondeu ' + resp.getResponseCode());
+  const txt = resp.getContentText().trim();
+  const props = PropertiesService.getScriptProperties();
+  const h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, txt));
+  if (h === props.getProperty('ultima_base')) { console.log('base sem mudança'); return; }
+  const linhas = Utilities.parseCsv(abreCsv_(txt));
+  const larg = linhas[0].length;
+  const valores = linhas.map(function (l, i) {
+    const r = [];
+    for (let j = 0; j < larg; j++) {
+      const x = l[j] === undefined ? '' : l[j];
+      r.push(i > 0 && /^-?\d+(\.\d+)?$/.test(x) ? Number(x) : x);
+    }
+    return r;
+  });
+  const sh = SpreadsheetApp.openById(PLANILHA_FECHAMENTO).getSheetByName('BASE');
+  if (sh.getMaxRows() < valores.length + 50) sh.insertRowsAfter(sh.getMaxRows(), valores.length + 50 - sh.getMaxRows());
+  if (sh.getMaxColumns() < larg) sh.insertColumnsAfter(sh.getMaxColumns(), larg - sh.getMaxColumns());
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearContent();
+  sh.getRange(1, 1, valores.length, larg).setValues(valores);
+  props.setProperty('ultima_base', h);
+  console.log('BASE atualizada: ' + (valores.length - 1) + ' obras');
+}
+
+function hmac_(msg, chave) { return Utilities.computeHmacSha256Signature(msg, chave); }
+function txtBytes_(s) { return Utilities.newBlob(s).getBytes(); }
+
+function abreCsv_(txt) {
+  const p = txt.split('.');
+  if (p.length !== 4 || p[0] !== 'v1') throw new Error('formato da base desconhecido');
+  const chave = Utilities.base64Decode(CHAVE);
+  const kEnc = hmac_(txtBytes_('csv-enc'), chave), kMac = hmac_(txtBytes_('csv-mac'), chave);
+  const nonce = Utilities.base64Decode(p[1]), ct = Utilities.base64Decode(p[2]);
+  if (Utilities.base64Encode(hmac_(nonce.concat(ct), kMac)) !== Utilities.base64Encode(Utilities.base64Decode(p[3])))
+    throw new Error('base alterada ou chave errada');
+  const out = new Array(ct.length);
+  for (let i = 0, b = 0; i < ct.length; i += 32, b++) {
+    const ks = hmac_(nonce.concat([(b >>> 24) & 255, (b >>> 16) & 255, (b >>> 8) & 255, b & 255].map(function (x) { return x > 127 ? x - 256 : x; })), kEnc);
+    for (let j = 0; j < 32 && i + j < ct.length; j++) out[i + j] = ct[i + j] ^ ks[j];
+  }
+  return Utilities.ungzip(Utilities.newBlob(out, 'application/x-gzip', 'base.csv.gz')).getDataAsString('UTF-8');
+}
+
+// ------------------------------------------------------------------ instalação (rodar UMA vez)
+function instalar() {
+  // 1) coluna PAINEL na aba USUARIOS (se ainda não existir)
+  const us = SpreadsheetApp.openById(PLANILHA_USUARIOS).getSheetByName('USUARIOS');
+  const cab = us.getRange(1, 1, 1, us.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toUpperCase(); });
+  if (cab.indexOf('PAINEL') < 0) us.getRange(1, cab.length + 1).setValue('PAINEL');
+  // 2) gatilho que copia a base do fechamento a cada 10 minutos
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'atualizarBaseFechamento') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('atualizarBaseFechamento').timeBased().everyMinutes(10).create();
+  atualizarBaseFechamento();
+  console.log('Pronto. Agora publique como App da Web (Implantar > Nova implantação).');
+}

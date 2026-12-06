@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2933">
+<title>PI – Plano de Intervenção</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PI">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="topbar">
+  <button id="btnVoltar" class="icon" aria-label="Voltar" hidden>&#8592;</button>
+  <img class="logo" src="img/logo.png" alt="Proenergy">
+  <div class="titulo"><b>PLANO DE INTERVENÇÃO</b><span id="subtitulo">PI · Enel CE</span></div>
+  <button id="btnConfig" class="icon" aria-label="Configurações">&#9881;</button>
+</header>
+
+<main id="telaLogin" class="tela" hidden>
+  <div class="login">
+    <img src="img/logo.png" alt="Proenergy" class="login-logo">
+    <h2>PLANO DE INTERVENÇÃO</h2>
+    <div class="campo"><label>Usuário</label><input id="loginUsuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-transform:none" placeholder="nome.sobrenome"></div>
+    <div class="campo"><label>Senha</label>
+      <div class="senha"><input id="loginSenha" type="password" autocomplete="current-password" style="text-transform:none"><button id="verSenha" type="button" class="icon" aria-label="Mostrar senha">👁</button></div></div>
+    <div id="loginMsg" class="aviso" hidden></div>
+    <button id="btnEntrar" class="primario grande">Entrar</button>
+  </div>
+  <footer class="credito">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</footer>
+</main>
+
+<main id="telaLista" class="tela" hidden>
+  <div class="dois">
+    <button id="btnNovoSGD" class="primario grande">+ PI pelo SGD<br><small>LM / LV / TET</small></button>
+    <button id="btnNovoOT" class="primario grande escuro">+ PI de OT<br><small>sem intervenção elétrica</small></button>
+  </div>
+  <button id="btnEmail" class="secundario largo">✉ Montar e-mail de validação</button>
+  <h3 class="secao-titulo">PIs recentes</h3>
+  <div id="lista"><div class="vazio">Carregando…</div></div>
+  <footer class="credito">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</footer>
+</main>
+
+<main id="telaEntrada" class="tela" hidden></main>
+<main id="telaRevisao" class="tela larga" hidden></main>
+<main id="telaPronto" class="tela" hidden></main>
+<main id="telaEmail" class="tela" hidden></main>
+<main id="telaConfig" class="tela" hidden></main>
+
+<div id="modal" class="modal" hidden><div class="modal-box" id="modalConteudo"></div></div>
+<div id="toast" hidden></div>
+
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/fontkit.umd.min.js"></script>
+<script src="lib/tesseract/tesseract.min.js"></script>
+<script src="pi-pdf.js"></script>
+<script src="sgd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
