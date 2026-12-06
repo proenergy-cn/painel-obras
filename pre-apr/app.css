@@ -86,7 +86,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 .modal-box .bts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .modal-box .bts button{flex:1}
 canvas.desenho{width:100%;height:200px;border:1.5px solid var(--borda);border-radius:9px;touch-action:none;background:#fff}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--grafite);color:#fff;padding:10px 16px;border-radius:20px;z-index:60;font-size:14px;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--grafite);color:#fff;padding:10px 16px;border-radius:20px;z-index:60;font-size:14px;max-width:90%;text-align:center}
 .aviso{background:#fff6e0;border:1px solid #f0d58a;border-radius:9px;padding:10px;font-size:14px;margin:8px 0}
 .ass-item{display:flex;align-items:center;gap:10px}
 .ass-item img{height:40px;max-width:150px;object-fit:contain;background:#fff}
@@ -109,3 +109,12 @@ canvas.desenho{width:100%;height:200px;border:1.5px solid var(--borda);border-ra
 .dica-instalar{background:#e4edf6;border:1.5px solid var(--azul);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;margin:4px 0 10px}
 .dica-instalar button{margin-left:8px;padding:6px 14px}
 @media (min-width:900px){.tela{max-width:860px}.acoes-fixas{left:50%;right:auto;width:860px;transform:translateX(-50%);border-radius:12px 12px 0 0}}
+
+/* índice das seções e contador de obrigatórios */
+.indice{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:10;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:-4px 0 6px;background:var(--fundo);scrollbar-width:none}
+.indice::-webkit-scrollbar{display:none}
+.indice button{flex:none;border:1px solid var(--borda);background:#fff;color:var(--grafite);border-radius:16px;padding:6px 11px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.indice button:active{background:var(--azul-cl)}
+section.card{scroll-margin-top:110px}
+.acoes-fixas .faltam{flex:0 0 auto;background:#fdecea;color:var(--erro);border:1px solid #f3c2bc;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700}
+.acoes-fixas .faltam.ok{background:#e7f4ec;color:var(--ok);border-color:#bfe3cc}

@@ -12,21 +12,26 @@
 <style>
   :root { color-scheme: light; }
   html, body { margin: 0; height: 100%; }
-  body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: #2b2f33; color: #1f2933;
+  body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: #1f2933; color: #1f2933;
     display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
   #pxCx { background: #fff; border-radius: 16px; padding: 26px 22px 20px; width: 100%; max-width: 380px; text-align: center;
-    box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+    box-shadow: 0 10px 40px rgba(0,0,0,.35); border-top: 4px solid #1f4e79; }
+  #pxCx label { display: block; text-align: left; font-size: 13px; font-weight: 600; color: #323f4b; margin: 14px 2px -6px; }
+  #pxCx .pxSenha { position: relative; }
+  #pxCx .pxSenha input { padding-right: 48px; }
+  #pxCx #pxVer { position: absolute; right: 4px; top: 16px; width: 42px; height: 40px; margin: 0; padding: 0; background: none;
+    color: #323f4b; font-size: 19px; border-radius: 8px; border: 0; cursor: pointer; }
   #pxCx img { height: 46px; }
   #pxCx h1 { font-size: 19px; margin: 12px 0 4px; color: #1f2933; }
   #pxCx p { margin: 0; color: #5f6b77; font-size: 13.5px; line-height: 1.4; }
   #pxCx input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 12px; border: 1px solid #c9d1d9; border-radius: 10px;
     margin-top: 12px; outline: none; }
-  #pxCx input:focus { border-color: #1e5aa8; box-shadow: 0 0 0 3px rgba(30,90,168,.15); }
-  #pxCx button { width: 100%; margin-top: 16px; font-size: 17px; font-weight: 600; padding: 13px; border: 0; border-radius: 10px;
-    background: #1e5aa8; color: #fff; cursor: pointer; }
-  #pxCx button:disabled { background: #8a96a3; cursor: default; }
+  #pxCx input:focus { border-color: #1f4e79; box-shadow: 0 0 0 3px rgba(31,78,121,.15); }
+  #pxCx #pxB { width: 100%; margin-top: 18px; font-size: 17px; font-weight: 600; padding: 13px; border: 0; border-radius: 10px;
+    background: #1f4e79; color: #fff; cursor: pointer; }
+  #pxCx #pxB:disabled { background: #8a96a3; cursor: default; }
   #pxMsg { min-height: 20px; margin-top: 12px; font-size: 14px; color: #b42318; }
-  #pxMsg.ok { color: #1e5aa8; }
+  #pxMsg.ok { color: #1f4e79; }
   #pxRod { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; color: #aab4be; font-size: 11px; letter-spacing: .05em; }
   .pxEsc { display: none; }
 </style>
@@ -37,8 +42,10 @@
   <h1>Panorama geral de obras Proenergy</h1>
   <p>Acesso restrito.</p>
   <form id="pxForm" autocomplete="on">
-    <input id="pxU" name="username" placeholder="Usuário" autocomplete="username" autocapitalize="none" spellcheck="false">
-    <input id="pxS" name="password" type="password" placeholder="Senha" autocomplete="current-password">
+    <label for="pxU">Usuário</label>
+    <input id="pxU" name="username" placeholder="nome.sobrenome" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <label for="pxS">Senha</label>
+    <div class="pxSenha"><input id="pxS" name="password" type="password" autocomplete="current-password"><button id="pxVer" type="button" aria-label="Mostrar senha" onclick="var s=document.getElementById('pxS');s.type=s.type==='password'?'text':'password'">👁</button></div>
     <button id="pxB" type="submit">Entrar</button>
   </form>
   <div id="pxMsg"></div>
@@ -78,7 +85,8 @@
           'font:12px Segoe UI,system-ui,Arial,sans-serif;border-radius:14px;padding:5px 10px;display:flex;gap:8px;align-items:center">' +
           '<span>👤 ' + esc(nome || "") + '</span><a href="#" style="color:#9cc3f5;text-decoration:none;font-weight:600" ' +
           'onclick="try{localStorage.removeItem(\'px_sessao\')}catch(e){};location.reload();return false">Sair</a></div>' +
-          '<style>@media print{#pxSelo{display:none!important}}</style>';
+          '<style>@media print{#pxSelo{display:none!important}}</style>' +
+          '<link rel="stylesheet" href="comum/paineis.css"><script src="comum/paineis.js"><\/script>';
         html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, selo + "</body>") : html + selo;
         document.open(); document.write(html); document.close();
       });

@@ -185,7 +185,7 @@ async function carregarPerfil(){ const ses = (await DB.cfgGet('sessao')) || {}; 
 let atual = null;       // formulário aberto
 let tela = 'lista';
 let salvarT = null;
-function agendarSalvar(){ if (atual && atual.pdfNome) atual.alteradoAposPDF = true; clearTimeout(salvarT); salvarT = setTimeout(salvarAgora, 500); }
+function agendarSalvar(){ clearTimeout(agendarSalvar._c); agendarSalvar._c = setTimeout(() => { if (typeof contarObrigatorios === 'function') contarObrigatorios(); }, 250); if (atual && atual.pdfNome) atual.alteradoAposPDF = true; clearTimeout(salvarT); salvarT = setTimeout(salvarAgora, 500); }
 async function salvarAgora(){ if (!atual) return; clearTimeout(salvarT); atual.atualizado = Date.now(); await DB.put(atual); }
 
 async function novoForm(base){
@@ -257,7 +257,22 @@ function renderForm(){
     for (const it of s.itens) corpo.append(renderItem(it));
     card.append(corpo); box.append(card);
   }
-  atualizarCondicionais(); atualizarAuto();
+  // índice das seções: atalhos no topo do formulário
+  const idx = el('nav',{class:'indice', 'aria-label':'Seções do formulário'});
+  box.querySelectorAll('section.card').forEach((c, i) => { c.id = 'sec' + i;
+    idx.append(el('button',{type:'button', 'data-sec': c.id, onclick: () => c.scrollIntoView({ behavior:'smooth', block:'start' })},
+      c.querySelector('h2').textContent.replace(/^CHECK LIST\s*[–-]\s*/i,'')));
+  });
+  box.prepend(idx);
+  atualizarCondicionais(); atualizarAuto(); contarObrigatorios();
+}
+// contador de obrigatórios ao lado do Gerar PDF (atualiza enquanto preenche)
+function contarObrigatorios(){
+  const b = $('#btnFaltam'); if (!b || !atual) return;
+  const n = obrigatorios(atual).length;
+  b.textContent = n ? 'Faltam ' + n + ' obrigatório' + (n > 1 ? 's' : '') : '✓ Obrigatórios ok';
+  b.classList.toggle('ok', !n);
+  document.querySelectorAll('.indice button').forEach(x => { const c = document.getElementById(x.dataset.sec); x.hidden = !!(c && c.hidden); });
 }
 function atualizarCondicionais(){
   document.querySelectorAll('[data-quando]').forEach(c => c.hidden = !atual[c.dataset.quando]);
@@ -851,6 +866,13 @@ async function chamar(acao, extra){
 
 // ---------------------------------------------------------------- acesso (mesmo cadastro do app Localiza Obras)
 const VALIDADE_OFFLINE = 7 * 24 * 3600 * 1000;   // dias que o app funciona sem revalidar o acesso
+// erros do app: vão para a mesma fila de eventos (aba de acessos), no máximo 10 por abertura e sem repetir
+(function(){
+  let n = 0; const vistos = {};
+  const anota = m => { m = String(m || 'erro').slice(0, 110); if (n >= 10 || vistos[m]) return; vistos[m] = 1; n++; try { evento('erro', m); } catch (e) {} };
+  window.addEventListener('error', e => anota((e.message || 'erro') + (e.lineno ? ' @' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', e => anota('promessa: ' + ((e.reason && e.reason.message) || e.reason)));
+})();
 async function evento(nome, detalhe){
   const fila = (await DB.cfgGet('eventos')) || [];
   fila.push({ quando: Date.now(), evento: nome, detalhe: detalhe || '' });
@@ -1022,6 +1044,7 @@ $('#btnNova').onclick = async () => { atual = await novoForm(); await salvarAgor
 $('#btnVoltar').onclick = voltar;
 $('#btnConfig').onclick = async () => { await renderCelular(); await renderConfig(); mostrar('config'); };
 $('#btnGerar').onclick = () => acaoGerar(false);
+$('#btnFaltam').onclick = () => { const o = obrigatorios(atual); if (o.length) marcarFaltas(o); };
 $('#versaoApp').textContent = VERSAO;
 document.addEventListener('visibilitychange', () => { if (document.hidden) salvarAgora(); else if (tela !== 'login') sincronizar(true); });
 $('#btnEntrar').onclick = fazerLogin;

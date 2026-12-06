@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+# As peças do GitHub (checkout, pages...) passam a rodar no Node 24 agora, antes do GitHub desligar o Node 20.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
@@ -45,6 +49,8 @@ jobs:
           mkdir _site
           rsync -a --exclude '.git' --exclude '.github' --exclude 'ferramentas' --exclude 'testes' --exclude '_site' ./ _site/
           touch _site/.nojekyll
+      - name: Carimbar a versão dos apps (só muda quando o app muda)
+        run: python3 -I ferramentas/carimbar_versoes.py _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -74,9 +80,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Instalar navegador de teste
         run: |
+          python3 -m pip install --quiet pypdf
           npm install --no-save --no-package-lock playwright@1.48.2
           npx playwright install --with-deps chromium
       - name: Testar os apps

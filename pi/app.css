@@ -12,6 +12,7 @@ button{font:inherit;cursor:pointer}
 #topbar .logo{height:30px;width:auto;display:block}
 #topbar .titulo{flex:1;display:flex;flex-direction:column;line-height:1.1;border-left:1.5px solid var(--borda);padding-left:10px}
 #topbar .titulo b{font-size:18px;letter-spacing:.6px;color:var(--grafite)}
+@media (max-width:420px){#topbar .titulo b{font-size:15px;letter-spacing:.2px}}
 #topbar .titulo span{font-size:12px;color:var(--cinza)}
 button.icon{background:transparent;border:0;color:var(--grafite);font-size:24px;width:40px;height:40px;border-radius:50%;flex:none}
 button.icon:active{background:var(--fundo)}
@@ -86,7 +87,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);bo
 .modal-box .bts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .modal-box .bts button{flex:1}
 canvas.desenho{width:100%;height:200px;border:1.5px solid var(--borda);border-radius:9px;touch-action:none;background:#fff}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--grafite);color:#fff;padding:10px 16px;border-radius:20px;z-index:60;font-size:14px;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--grafite);color:#fff;padding:10px 16px;border-radius:20px;z-index:60;font-size:14px;max-width:90%;text-align:center}
 .aviso{background:#fff6e0;border:1px solid #f0d58a;border-radius:9px;padding:10px;font-size:14px;margin:8px 0}
 .ass-item{display:flex;align-items:center;gap:10px}
 .ass-item img{height:40px;max-width:150px;object-fit:contain;background:#fff}

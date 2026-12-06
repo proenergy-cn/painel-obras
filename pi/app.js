@@ -74,6 +74,28 @@ async function httpPost(url, obj) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
+// erros do app: guardados no aparelho e enviados ao servidor de acesso (mesmo da PRÉ APR) como evento "erro"
+// (no máximo 10 por abertura, sem repetir). Aparecem na planilha de acessos junto com os eventos da PRÉ APR.
+(function () {
+  let n = 0; const vistos = {};
+  async function envia() {
+    try {
+      const fila = (await cfg.get('eventos')) || [], ses = (await cfg.get('sessao')) || {};
+      if (!fila.length || !ses.sessao || !navigator.onLine) return;
+      const r = await httpPost(SERVIDOR_LOGIN, { token: TOKEN_LOGIN, acao: 'eventos', usuario: ses.usuario, sessao: ses.sessao,
+        aparelho: await aparelho(), modelo: modelo(), versao: VERSAO, eventos: fila });
+      if (r && r.ok) await cfg.set('eventos', ((await cfg.get('eventos')) || []).slice(fila.length));
+    } catch (e) {}
+  }
+  async function anota(m) {
+    m = String(m || 'erro').slice(0, 110); if (n >= 10 || vistos[m]) return; vistos[m] = 1; n++;
+    try { const f = (await cfg.get('eventos')) || []; f.push({ quando: Date.now(), evento: 'erro', detalhe: m }); await cfg.set('eventos', f.slice(-100)); } catch (e) {}
+    clearTimeout(anota._t); anota._t = setTimeout(envia, 5000);
+  }
+  window.addEventListener('error', e => anota((e.message || 'erro') + (e.lineno ? ' @' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', e => anota('promessa: ' + ((e.reason && e.reason.message) || e.reason)));
+  window.addEventListener('online', envia); setTimeout(envia, 8000);
+})();
 async function servidorPI() { return (await cfg.get('servidorPI')) || SERVIDOR_PI_PADRAO; }
 async function chamar(acao, extra) {
   const url = await servidorPI();

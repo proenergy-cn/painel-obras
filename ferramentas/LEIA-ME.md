@@ -36,3 +36,22 @@ Manual (num computador com a chave):
 
 `node testes/smoke.js` abre os apps num Chrome sem tela, com servidores simulados.
 `LOCALIZA_REAL=<acesso_painel.json> node testes/smoke.js` testa o Localiza com a base real (só no computador).
+
+## Ajustes de leitura dos painéis (comum/)
+
+`comum/paineis.css` e `comum/paineis.js` são carregados pelos painéis (geral e fechamento) depois do login:
+selo do usuário no topo, abas que rolam de lado no celular, primeira coluna fixa e aviso "arraste" nas tabelas largas,
+textos de explicação longos com "ler mais" e rótulos de gráfico inclinados quando se encavalam. Não mudam números.
+O modelo do login dos painéis que chama esses arquivos fica no pacote da nuvem (`scripts/acesso/login.html` do nuvem.zip).
+
+`comum/lib/` guarda as bibliotecas de PDF usadas pela PRÉ APR e pelo App PI (uma cópia só).
+
+## Versão dos apps
+
+Na publicação, `ferramentas/carimbar_versoes.py` troca a versão do service worker de cada app por um resumo dos arquivos
+do app. Só quando o app muda os celulares baixam de novo. Não precisa mais trocar versão à mão.
+
+## Erros no campo
+
+Localiza, PRÉ APR e App PI anotam os erros que acontecem no celular (no máximo 10 por abertura) e mandam como evento
+"erro" para a planilha de acessos, junto com os outros eventos.

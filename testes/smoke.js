@@ -122,6 +122,54 @@ async function testaLocaliza(browser, base, chave, nObras) {
   await ctx.close();
 }
 
+// PRÉ APR: entra, preenche o formulário e gera o PDF de verdade; confere o texto do PDF (python pypdf)
+async function testaPreApr(browser, base) {
+  console.log('PRÉ APR (gera o PDF)');
+  const rotas = [[/script\.google\.com/, r => { const u = r.request().url(), d = r.request().postData() ||
+      decodeURIComponent((u.match(/[?&]d=([^&]*)/) || [])[1] || '{}'); let c = {}; try { c = JSON.parse(d); } catch (e) {}
+    const cb = (u.match(/[?&]cb=([^&]*)/) || [])[1];
+    const o = c.acao === 'login' ? { ok: true, usuario: 'teste', nome: 'Teste', funcao: 'TESTE', sessao: 'S1', livre: true } : { ok: true, ids: [], lista: [] };
+    return cb ? r.fulfill({ status: 200, contentType: 'text/javascript', body: cb + '(' + JSON.stringify(o) + ')' }) : json(r, o); }]];
+  const { ctx, page, erros } = await nova(browser, base, rotas);
+  await page.goto(base + '/pre-apr/');
+  await page.waitForSelector('#telaLogin', { state: 'visible' });
+  await page.fill('#loginUsuario', 'teste'); await page.fill('#loginSenha', 'x'); await page.click('#btnEntrar');
+  await page.waitForSelector('#telaLista', { state: 'visible' });
+  await page.click('#btnNova'); await page.waitForSelector('#telaForm', { state: 'visible' });
+  ok(await page.$$eval('.indice button', b => b.length) > 5, 'formulário com índice das seções');
+  ok(/Faltam \d+ obrigat/.test(await page.textContent('#btnFaltam')), 'contador de obrigatórios aparece');
+  await page.evaluate(async () => {
+    for (const o of obrigatorios(atual)) atual[o.k] = { projeto: '7654321', endereco: 'RUA DO TESTE 100', tipo_inst: 'MT' }[o.k] || true;
+    await DB.cfgSet('ids', [99001]); renderForm();
+  });
+  ok(/ok/.test(await page.textContent('#btnFaltam')), 'contador mostra obrigatórios ok depois de preencher');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => acaoGerar(true))]);
+  const arq = path.join(os.tmpdir(), 'teste-preapr.pdf'); await dl.saveAs(arq);
+  let txt = '';
+  try { txt = require('child_process').execFileSync('python3', ['-c', 'import sys,pypdf;print("\\n".join(p.extract_text() or "" for p in pypdf.PdfReader(sys.argv[1]).pages))', arq]).toString(); }
+  catch (e) { ok(false, 'ler o PDF (precisa do python pypdf): ' + e.message); }
+  ok(/7654321/.test(txt) && /RUA DO TESTE 100/.test(txt) && /99001/.test(txt), 'PDF gerado com projeto, endereço e ID nos lugares (' + Math.round(fs.statSync(arq).size / 1024) + ' KB)');
+  ok(erros.length === 0, 'sem erros' + (erros.length ? ': ' + erros.join(' | ') : ''));
+  await ctx.close();
+}
+
+// Sem internet: com o service worker ligado, abre o app, corta a internet e abre de novo
+async function testaOffline(browser, base, url, seletor, nome, prepara) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage(); const erros = [];
+  page.on('pageerror', e => erros.push(e.message));
+  await ctx.route(/^https:\/\/(?!127\.0\.0\.1).*/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":false}' }));
+  await page.goto(base + url);
+  await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => new Promise(r => setTimeout(r, 1500))), new Promise(r => setTimeout(r, 20000))]));
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) { await page.reload(); await page.waitForTimeout(1000); }
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForSelector(seletor, { state: 'visible', timeout: 30000 });
+  if (prepara) await prepara(page);
+  ok(erros.length === 0, nome + ': abre sem internet' + (erros.length ? ': ' + erros.join(' | ') : ''));
+  await ctx.close();
+}
+
 async function testaTelaLogin(browser, base, url, seletor, nome, rotas) {
   const { ctx, page, erros } = await nova(browser, base, rotas);
   await page.goto(base + url);
@@ -146,6 +194,11 @@ async function testaTelaLogin(browser, base, url, seletor, nome, rotas) {
       nObras = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]))).obras.length;
     }
     await testaLocaliza(browser, base, chave, nObras);
+    await testaPreApr(browser, base);
+    console.log('Sem internet');
+    await testaOffline(browser, base, '/pre-apr/', '#telaLogin', 'PRÉ APR', async p => ok(await p.evaluate(() => !!window.PDFLib && !!window.fontkit), 'PRÉ APR: biblioteca de PDF disponível sem internet'));
+    // (o App PI só liga o modo sem internet em https: o site publicado; aqui o teste roda em http local)
+    await testaOffline(browser, base, '/localiza/', '#login', 'Localiza');
     console.log('Outros apps e painéis');
     const nega = [[/script\.google\.com/, r => json(r, { ok: false, msg: 'teste' })]];
     await testaTelaLogin(browser, base, '/pre-apr/', '#telaLogin', 'PRÉ APR', nega);
