@@ -263,6 +263,8 @@ function renderForm(){
     idx.append(el('button',{type:'button', 'data-sec': c.id, onclick: () => c.scrollIntoView({ behavior:'smooth', block:'start' })},
       c.querySelector('h2').textContent.replace(/^CHECK LIST\s*[–-]\s*/i,'')));
   });
+  // no computador: a rodinha do mouse em cima dos atalhos rola para o lado
+  idx.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && idx.scrollWidth > idx.clientWidth) { idx.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive:false });
   box.prepend(idx);
   atualizarCondicionais(); atualizarAuto(); contarObrigatorios();
 }

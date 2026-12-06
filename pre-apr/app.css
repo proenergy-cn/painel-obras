@@ -111,8 +111,10 @@ canvas.desenho{width:100%;height:200px;border:1.5px solid var(--borda);border-ra
 @media (min-width:900px){.tela{max-width:860px}.acoes-fixas{left:50%;right:auto;width:860px;transform:translateX(-50%);border-radius:12px 12px 0 0}}
 
 /* índice das seções e contador de obrigatórios */
-.indice{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:10;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:-4px 0 6px;background:var(--fundo);scrollbar-width:none}
-.indice::-webkit-scrollbar{display:none}
+.indice{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:10;display:flex;gap:6px;overflow-x:auto;padding:8px 2px 6px;margin:-4px 0 6px;background:var(--fundo);scrollbar-width:thin;scrollbar-color:#9aa5b1 transparent;scroll-behavior:smooth}
+.indice::-webkit-scrollbar{height:8px}
+.indice::-webkit-scrollbar-thumb{background:#9aa5b1;border-radius:4px}
+.indice::-webkit-scrollbar-track{background:transparent}
 .indice button{flex:none;border:1px solid var(--borda);background:#fff;color:var(--grafite);border-radius:16px;padding:6px 11px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
 .indice button:active{background:var(--azul-cl)}
 section.card{scroll-margin-top:110px}
