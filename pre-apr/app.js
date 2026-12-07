@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.4.5-web';
+const VERSAO = '1.4.8-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -234,7 +234,7 @@ async function renderLista(){
       el('div',{class:'t'}, (f.id ? 'ID ' + f.id + ' · ' : '') + (f.projeto ? 'Projeto ' + f.projeto : 'Sem nº de projeto') + (f.endereco ? ' · ' + f.endereco : '')),
       el('div',{class:'badge ' + (f.alteradoAposPDF ? 'pend' : f.enviado ? 'ok' : f.pdfPendente ? 'pend' : 'rasc')},
         f.alteradoAposPDF ? '✎ Alterado depois do PDF: gere o PDF de novo' : f.enviado ? '☁ Enviado ao Drive' + (f.correcoes ? ' · corrigido ' + f.correcoes + 'x' : '') : f.pdfPendente ? '⏳ PDF aguardando internet para enviar' : 'Rascunho'),
-      el('div',{class:'s'}, dataBR(f.data) + ' ' + (f.hora||'') + ' · ' + (f.resp_viab || 'sem responsável') + ' · ' + nf + ' foto(s)'),
+      el('div',{class:'s'}, dataBR(f.data) + ' ' + (f.hora||'') + ' · ' + (f.resp_viab || 'sem responsável') + ' · ' + nf + ' anexo(s)'),
       el('div',{class:'bts'},
         el('button',{onclick: () => abrir(f.uid)}, 'Abrir'),
         el('button',{onclick: async () => { atual = await novoForm(f); await salvarAgora(); renderForm(); mostrar('form'); toast('Cópia criada (sem fotos). Confira data, hora e ID.'); }}, 'Duplicar'),
@@ -424,33 +424,67 @@ async function lembrarUltimos(){
   await DB.cfgSet('ultimos', { diretoria: atual.diretoria, gerencia: atual.gerencia, processo: atual.processo, resp_viab: atual.resp_viab, contrato: atual.contrato, ass_viab: atual.ass_viab });
 }
 
-// ---------------------------------------------------------------- fotos
+// ---------------------------------------------------------------- fotos e PDFs anexados
+// Cada anexo fica guardado como data URL: foto = "data:image/jpeg;base64,…";
+// PDF = "data:application/pdf;name=<nome>;paginas=<n>;base64,…" (entra no PDF final com qualidade original).
+const MAX_PDF_MB = 15;
+const ehPDF = src => typeof src === 'string' && src.startsWith('data:application/pdf');
+function infoPDF(src){
+  const cab = src.slice(0, src.indexOf(','));
+  const nome = (cab.match(/;name=([^;]*)/) || [])[1], pg = (cab.match(/;paginas=(\d+)/) || [])[1];
+  return { nome: nome ? decodeURIComponent(nome) : 'arquivo.pdf', paginas: pg ? +pg : 0 };
+}
 function renderFotos(k){
   const grade = el('div',{class:'fotos'});
   const pintar = () => {
     grade.innerHTML = '';
-    (atual[k] || []).forEach((src, i) => grade.append(el('div',{class:'ft'}, el('img',{src}),
-      el('button',{type:'button', onclick: () => confirmar('Remover esta foto?', () => { atual[k].splice(i,1); agendarSalvar(); pintar(); })}, '×'))));
+    (atual[k] || []).forEach((src, i) => {
+      const pdf = ehPDF(src), inf = pdf ? infoPDF(src) : null;
+      grade.append(el('div',{class:'ft' + (pdf ? ' pdf' : '')},
+        pdf ? el('div',{class:'pdf-ic'}, el('b',{}, 'PDF'), el('span',{}, inf.nome), el('small',{}, inf.paginas ? inf.paginas + (inf.paginas > 1 ? ' páginas' : ' página') : ''))
+            : el('img',{src}),
+        el('button',{type:'button', onclick: () => confirmar(pdf ? 'Remover este PDF?' : 'Remover esta foto?', () => { atual[k].splice(i,1); if (atual.pdfNome) atual.alteradoAposPDF = true; agendarSalvar(); pintar(); })}, '×')));
+    });
   };
-  const entrada = (capture) => {
-    const inp = el('input',{type:'file', accept:'image/*', multiple: capture ? null : true, capture: capture ? 'environment' : null, style:'display:none'});
+  const entrada = (tipo) => {
+    const inp = el('input',{type:'file', accept: tipo === 'pdf' ? 'application/pdf,.pdf' : 'image/*',
+      multiple: tipo === 'cam' ? null : true, capture: tipo === 'cam' ? 'environment' : null, style:'display:none'});
     inp.onchange = async () => {
       const files = [...inp.files]; inp.value = '';
       if (!files.length) return;
-      toast('Processando ' + files.length + ' foto(s)…');
-      for (const f of files) { try { atual[k].push(await reduzirFoto(f)); } catch(e){ toast('Não consegui ler uma das fotos'); } }
+      toast('Processando ' + files.length + ' arquivo(s)…');
+      for (const f of files) {
+        try {
+          if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) atual[k].push(await lerPDF(f));
+          else atual[k].push(await reduzirFoto(f));
+        } catch(e){ toast(e && e.message && e.message.startsWith('!') ? e.message.slice(1) : 'Não consegui ler o arquivo ' + (f.name || ''), 6000); }
+      }
       if (atual.pdfNome) atual.alteradoAposPDF = true;
       await salvarAgora(); pintar();
     };
     return inp;
   };
-  const cam = entrada(true), gal = entrada(false);
+  const cam = entrada('cam'), gal = entrada('gal'), pdf = entrada('pdf');
   pintar();
   return el('div',{},
     el('div',{class:'botoes-foto'},
       el('button',{type:'button', class:'secundario', onclick: () => cam.click()}, '📷 Tirar foto'),
-      el('button',{type:'button', class:'secundario', onclick: () => gal.click()}, '🖼 Galeria')),
-    cam, gal, grade);
+      el('button',{type:'button', class:'secundario', onclick: () => gal.click()}, '🖼 Galeria'),
+      el('button',{type:'button', class:'secundario', onclick: () => pdf.click()}, '📄 PDF')),
+    cam, gal, pdf, grade);
+}
+async function lerPDF(file){
+  if (file.size > MAX_PDF_MB * 1024 * 1024) throw new Error('!O PDF "' + file.name + '" tem ' + (file.size / 1048576).toFixed(1) + ' MB. O limite é ' + MAX_PDF_MB + ' MB.');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let doc;
+  try { doc = await PDFLib.PDFDocument.load(bytes); }
+  catch(e){
+    if (/encrypt/i.test(String(e && e.message))) throw new Error('!O PDF "' + file.name + '" é protegido (criptografado) e não pode ser anexado. Tire um print ou salve como imagem e anexe pela Galeria.');
+    throw new Error('!Não consegui abrir o PDF "' + file.name + '". Ele pode estar corrompido.');
+  }
+  const n = doc.getPageCount();
+  if (!n) throw new Error('!O PDF "' + file.name + '" não tem páginas.');
+  return 'data:application/pdf;name=' + encodeURIComponent(file.name || 'arquivo.pdf').replace(/[;,]/g, '_') + ';paginas=' + n + ';base64,' + b64(bytes);
 }
 async function reduzirFoto(file, max = 1600){
   const url = URL.createObjectURL(file);
@@ -642,9 +676,30 @@ async function gerarPDF(f){
 }
 async function paginasFotos(doc, fontes, f, k, titulo, porPag){
   const fotos = f[k] || []; if (!fotos.length) return;
-  const W = 595.28, H = 841.89, M = 36;
-  const { rgb } = PDFLib;
-  for (let i = 0; i < fotos.length; i += porPag) {
+  const { rgb, degrees } = PDFLib;
+  // cada foto vira 1 item; cada página de um PDF anexado vira 1 item (vetorial, sem perder qualidade)
+  const itens = [];
+  for (const src of fotos) {
+    const b = await bytesDeURL(src);
+    if (ehPDF(src)) {
+      const orig = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true });
+      const idx = orig.getPageIndices(), emb = await doc.embedPdf(orig, idx);
+      idx.forEach((ix, j) => {
+        const rot = ((orig.getPage(ix).getRotation().angle % 360) + 360) % 360;
+        const ep = emb[j], deitado = rot === 90 || rot === 270;
+        itens.push({ ep, rot, w: deitado ? ep.height : ep.width, h: deitado ? ep.width : ep.height });
+      });
+    } else {
+      const img = src.startsWith('data:image/png') ? await doc.embedPng(b) : await doc.embedJpg(b);
+      itens.push({ img, w: img.width, h: img.height });
+    }
+  }
+  const total = itens.length;
+  for (let i = 0; i < total; i += porPag) {
+    const grupo = itens.slice(i, i + porPag);
+    // página do croqui vinda de PDF em formato paisagem: a folha do anexo também fica deitada
+    const paisagem = porPag === 1 && grupo[0].ep && grupo[0].w > grupo[0].h;
+    const W = paisagem ? 841.89 : 595.28, H = paisagem ? 595.28 : 841.89, M = 36;
     const p = doc.addPage([W, H]);
     p.drawRectangle({ x: M, y: H - M - 34, width: W - 2*M, height: 34, borderColor: rgb(0,0,0), borderWidth: 0.8 });
     p.drawText('ANEXO 1 - PRÉ APR · ' + titulo, { x: M + 8, y: H - M - 15, size: 11, font: fontes.b });
@@ -653,16 +708,21 @@ async function paginasFotos(doc, fontes, f, k, titulo, porPag){
     p.drawText(info, { x: M + 8, y: H - M - 28, size: sz, font: fontes.r, color: rgb(.25,.25,.25) });
     const topo = H - M - 44, base = M + 14, alturaTot = topo - base, gap = 12;
     const hCel = (alturaTot - gap * (porPag - 1)) / porPag, wCel = W - 2*M;
-    for (let j = 0; j < porPag && i + j < fotos.length; j++) {
-      const src = fotos[i + j], b = await bytesDeURL(src);
-      const img = src.startsWith('data:image/png') ? await doc.embedPng(b) : await doc.embedJpg(b);
+    grupo.forEach((it, j) => {
       const yCel = topo - (j + 1) * hCel - j * gap;
-      const esc = Math.min((wCel - 8) / img.width, (hCel - 22) / img.height);
-      const w = img.width * esc, h = img.height * esc;
-      p.drawImage(img, { x: M + (wCel - w)/2, y: yCel + 16 + (hCel - 22 - h)/2, width: w, height: h });
+      const esc = Math.min((wCel - 8) / it.w, (hCel - 22) / it.h);
+      const w = it.w * esc, h = it.h * esc;
+      const bx = M + (wCel - w)/2, by = yCel + 16 + (hCel - 22 - h)/2;
+      if (it.img) p.drawImage(it.img, { x: bx, y: by, width: w, height: h });
+      else {
+        // tamanho sem a rotação; a rotação da página original (/Rotate) é reaplicada no desenho
+        const ew = it.ep.width * esc, eh = it.ep.height * esc;
+        const pos = { 0: [bx, by], 90: [bx, by + ew], 180: [bx + ew, by + eh], 270: [bx + eh, by] }[it.rot] || [bx, by];
+        p.drawPage(it.ep, { x: pos[0], y: pos[1], width: ew, height: eh, rotate: degrees(-it.rot) });
+      }
       p.drawRectangle({ x: M, y: yCel, width: wCel, height: hCel, borderColor: rgb(.6,.6,.6), borderWidth: 0.5 });
-      p.drawText((titulo === 'CROQUI' ? 'Croqui ' : 'Foto ') + (i + j + 1) + ' de ' + fotos.length, { x: M + 6, y: yCel + 5, size: 8, font: fontes.r, color: rgb(.3,.3,.3) });
-    }
+      p.drawText((titulo === 'CROQUI' ? 'Croqui ' : 'Foto ') + (i + j + 1) + ' de ' + total, { x: M + 6, y: yCel + 5, size: 8, font: fontes.r, color: rgb(.3,.3,.3) });
+    });
   }
 }
 function b64(bytes){ let s = ''; const c = 0x8000; for (let i = 0; i < bytes.length; i += c) s += String.fromCharCode.apply(null, bytes.subarray(i, i + c)); return btoa(s); }
