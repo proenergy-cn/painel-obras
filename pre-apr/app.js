@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.4.9-web';
+const VERSAO = '1.5.0-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -805,15 +805,23 @@ async function acaoGerar(forcar){
     if (correcao) renderForm();
     const nome = 'PRE_APR_ID' + atual.id + '_' + (atual.projeto || 'SEM_PROJETO') + '_' + (atual.data || '').split('-').reverse().join('-') + '_' + (atual.hora || '').replace(':','h') + '.pdf';
     if (Android) {
-      const uri = Android.salvarPdf(atual.pdfB64, nome);
-      if (!uri) throw new Error('falha ao salvar');
-      atual.pdfUri = uri; atual.pdfNome = nome; await salvarAgora();
+      // o PDF não vai mais para Downloads sozinho: só se a pessoa tocar em "Baixar PDF"
+      const pdf64 = atual.pdfB64;
+      atual.pdfNome = nome; await salvarAgora();
+      let uriTemp = '';
+      const temp = () => { if (!uriTemp) uriTemp = (typeof Android.pdfTemporario === 'function' ? Android.pdfTemporario(pdf64, nome) : Android.salvarPdf(pdf64, nome)) || ''; if (!uriTemp) toast('Não consegui preparar o PDF'); return uriTemp; };
+      const onde = el('p',{class:'ajuda'}, nome);
       const st = el('p',{class:'ajuda'}, '⏳ Enviando para o Drive…');
-      abrirModal(el('div',{}, el('h3',{}, 'PDF pronto ✔ · ID ' + atual.id),
-        el('p',{class:'ajuda'}, 'Salvo em Downloads › PRE APR › ' + nome), st,
+      const bBaixar = el('button',{class:'secundario', onclick: () => {
+        const uri = Android.salvarPdf(pdf64, nome);
+        if (!uri) { toast('Não consegui salvar em Downloads'); return; }
+        onde.textContent = 'Salvo em Downloads › PRE APR › ' + nome; bBaixar.textContent = '✔ Baixado'; bBaixar.disabled = true; toast('PDF salvo em Downloads › PRE APR', 3500);
+      }}, '⬇ Baixar PDF');
+      abrirModal(el('div',{}, el('h3',{}, 'PDF pronto ✔ · ID ' + atual.id), onde, st,
         el('div',{class:'bts'},
-          el('button',{class:'secundario', onclick: () => Android.abrir(uri)}, 'Abrir'),
-          el('button',{class:'primario', onclick: () => Android.compartilhar(uri)}, 'Compartilhar'),
+          el('button',{class:'secundario', onclick: () => { const u = temp(); if (u) Android.abrir(u); }}, 'Abrir'),
+          el('button',{class:'primario', onclick: () => { const u = temp(); if (u) Android.compartilhar(u); }}, 'Compartilhar'),
+          bBaixar,
           el('button',{class:'secundario', onclick: fecharModal}, 'Fechar'))));
       sincronizar().then(() => DB.get(atual.uid)).then(f => { st.textContent = f && f.enviado ? '☁ Enviado para a pasta do Drive' : '⏳ Sem internet agora: o envio para o Drive será feito automaticamente depois.'; });
     } else {
@@ -822,13 +830,13 @@ async function acaoGerar(forcar){
       let arq = null; try { arq = new File([blob], nome, { type:'application/pdf' }); } catch (e) {}
       const podeShare = !!(arq && navigator.canShare && navigator.canShare({ files:[arq] }));
       const baixar = () => { const a = el('a',{href:url, download:nome}); document.body.append(a); a.click(); a.remove(); };
-      if (!EH_IOS) baixar();      // no computador/Android baixa direto; no iPhone usa a tela de compartilhar
+      // não baixa sozinho: a pessoa escolhe "Baixar PDF" (no iPhone, "Salvar / Compartilhar")
       const st = el('p',{class:'ajuda'}, '⏳ Enviando para o Drive…');
       abrirModal(el('div',{}, el('h3',{}, 'PDF pronto ✔ · ID ' + atual.id), el('p',{class:'ajuda'}, nome), st,
         el('div',{class:'bts'},
           podeShare ? el('button',{class:'primario', onclick: () => navigator.share({ files:[arq], title: nome }).catch(() => {})}, EH_IOS ? 'Salvar / Compartilhar' : 'Compartilhar') : null,
           el('button',{class:'secundario', onclick: () => window.open(url)}, 'Abrir'),
-          !EH_IOS ? el('button',{class:'secundario', onclick: baixar}, 'Baixar de novo') : null,
+          !EH_IOS ? el('button',{class:'secundario', onclick: baixar}, '⬇ Baixar PDF') : null,
           el('button',{class:'secundario', onclick: fecharModal}, 'Fechar'))));
       sincronizar().then(() => DB.get(atual.uid)).then(f => { st.textContent = f && f.enviado ? '☁ Enviado para a pasta do Drive' : '⏳ Sem internet agora: o envio para o Drive acontece quando o app for aberto com sinal.'; });
     }
