@@ -126,3 +126,4 @@ section.card{scroll-margin-top:110px}
 .fotos .ft .pdf-ic b{font-size:20px;color:#2b5d8a}
 .fotos .ft .pdf-ic span{font-size:11px;line-height:1.2;word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fotos .ft .pdf-ic small{font-size:11px;color:#52606d}
+.item .bts button.mesma-obra{flex:1 1 100%;order:1;background:#e4edf6;border-color:#9fb6cc;color:#1f4e79;font-weight:600}

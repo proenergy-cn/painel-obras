@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.4.8-web';
+const VERSAO = '1.4.9-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -188,6 +188,7 @@ let salvarT = null;
 function agendarSalvar(){ clearTimeout(agendarSalvar._c); agendarSalvar._c = setTimeout(() => { if (typeof contarObrigatorios === 'function') contarObrigatorios(); }, 250); if (atual && atual.pdfNome) atual.alteradoAposPDF = true; clearTimeout(salvarT); salvarT = setTimeout(salvarAgora, 500); }
 async function salvarAgora(){ if (!atual) return; clearTimeout(salvarT); atual.atualizado = Date.now(); await DB.put(atual); }
 
+const CAMPOS_OBRA = ['diretoria','gerencia','processo','contrato','projeto','tipo','endereco','descricao','equipamento','ci','chi','tipo_inst'];
 async function novoForm(base){
   const ult = (await DB.cfgGet('ultimos')) || {};
   const dono = await DB.cfgGet('dono');
@@ -195,8 +196,8 @@ async function novoForm(base){
     diretoria: ult.diretoria || 'UTN', gerencia: ult.gerencia || 'P&M', processo: ult.processo || 'OBRAS',
     resp_viab: dono || ult.resp_viab || '', contrato: ult.contrato || 'JA10166010', ass_viab: dono || ult.resp_viab || '', lv_na: true, _lvAuto: true,
     ass_preaprov: 'N/A', data: hojeISO(), hora: agoraHM(), fotos_local: [], fotos_croqui: [] };
-  if (base) {   // duplicar: copia tudo, menos fotos, data/hora e ID
-    for (const [k,v] of Object.entries(base)) if (!['uid','criado','atualizado','data','hora','fotos_local','fotos_croqui','id','pdfUri','pdfNome','pdfB64','pdfPendente','enviado','linkDrive','_assManual','ass_aprov','alteradoAposPDF','correcoes'].includes(k)) f[k] = v;
+  if (base) {   // outra PRÉ na mesma obra: traz só o cabeçalho e os dados do projeto; o resto começa em branco
+    for (const k of CAMPOS_OBRA) if (base[k] !== undefined && base[k] !== '') f[k] = base[k];
   }
   Object.assign(f, FIXOS);
   return f;
@@ -237,7 +238,8 @@ async function renderLista(){
       el('div',{class:'s'}, dataBR(f.data) + ' ' + (f.hora||'') + ' · ' + (f.resp_viab || 'sem responsável') + ' · ' + nf + ' anexo(s)'),
       el('div',{class:'bts'},
         el('button',{onclick: () => abrir(f.uid)}, 'Abrir'),
-        el('button',{onclick: async () => { atual = await novoForm(f); await salvarAgora(); renderForm(); mostrar('form'); toast('Cópia criada (sem fotos). Confira data, hora e ID.'); }}, 'Duplicar'),
+        el('button',{class:'mesma-obra', onclick: async () => { atual = await novoForm(f); await salvarAgora(); renderForm(); mostrar('form');
+          toast('Nova PRÉ APR' + (f.projeto ? ' do projeto ' + f.projeto : '') + ': dados do projeto já preenchidos. Preencha o restante.', 4000); }}, '+ Outra PRÉ na mesma obra'),
         el('button',{class:'del', onclick: () => confirmar('Excluir este formulário do celular?', async () => { await DB.del(f.uid); renderLista(); })}, 'Excluir'),
       )));
   }
