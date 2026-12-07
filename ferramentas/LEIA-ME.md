@@ -7,6 +7,7 @@ O workflow `.github/workflows/publicar.yml` publica o site sem esta pasta e sem 
 | `verificar_publicacao.py` | Trava de segurança. Roda sozinha no GitHub a cada envio: se um painel sair sem login, ou se uma base aberta (`.csv`, `.xlsx`, `dados.js`, `linhas.bin`) ou uma chave for enviada, o site **não** é atualizado e o GitHub avisa por e-mail. |
 | `cifrar_localiza.py` | Criptografa a base do Localiza Obras (`dados.js` + `linhas.bin` → `dados.enc` + `linhas.enc`). A chave sai do `acesso_painel.json` do pacote nuvem. |
 | `Login_Paineis.gs.modelo` | Código do Apps Script "Login Painéis Proenergy" v1.1 (com `__CHAVE__` no lugar da chave). A versão pronta para colar, com a chave, está no Drive em *03 NUVEM*. |
+| `icones_paineis.py` | Na publicação, troca o ícone dos painéis (geral.html e fechamento.html), que vêm do modelo de login apontando para o ícone do Localiza, pelos ícones próprios em `icones/geral/` e `icones/fechamento/`. |
 | `limpar_historico.sh` | Apaga o histórico antigo do GitHub, onde ainda há versões abertas dos painéis. Rodar uma vez só. |
 
 ## Atualizar a base do Localiza Obras (automático, toda semana)
@@ -55,3 +56,9 @@ do app. Só quando o app muda os celulares baixam de novo. Não precisa mais tro
 
 Localiza, PRÉ APR e App PI anotam os erros que acontecem no celular (no máximo 10 por abertura) e mandam como evento
 "erro" para a planilha de acessos, junto com os outros eventos.
+
+## Ícones dos apps (07/12/2026)
+
+Todos na mesma família do Localiza (disco azul, peça branca com o emblema Proenergy, traços cinza/azul em volta, sem fundo quadrado):
+Localiza = globo com pino; PRÉ APR = escudo com selo verde; PI = documento com caneta; Painel geral = velocímetro; Fechamento = moeda com seta subindo.
+Gerados por `icones_familia.py` (guardado com o código-fonte dos apps, pasta CHAVES DOS APKs no Drive).

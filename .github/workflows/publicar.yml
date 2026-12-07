@@ -49,6 +49,8 @@ jobs:
           mkdir _site
           rsync -a --exclude '.git' --exclude '.github' --exclude 'ferramentas' --exclude 'testes' --exclude '_site' ./ _site/
           touch _site/.nojekyll
+      - name: Ícone próprio de cada painel (geral e fechamento)
+        run: python3 -I ferramentas/icones_paineis.py _site
       - name: Carimbar a versão dos apps (só muda quando o app muda)
         run: python3 -I ferramentas/carimbar_versoes.py _site
       - uses: actions/configure-pages@v5
