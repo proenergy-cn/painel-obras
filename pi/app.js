@@ -1,7 +1,7 @@
 /* App PI – Plano de Intervenção · Proenergy / Enel CE
    Lê o SGD (PDF), monta o PI no padrão validado pela Enel, numera, salva no Drive e prepara o e-mail. */
 'use strict';
-const VERSAO = 'PI-1.1.0';
+const VERSAO = 'PI-1.2.0';
 const TOKEN_PI = 'piPROE-7Qm2xVt9Lk4sWd8N';                 // igual ao do servidor (Codigo.gs)
 const TOKEN_LOGIN = 'tp8MPncpsYXsDEGTNcsDjGQ7';               // servidor da PRÉ APR (mesmo login)
 const SERVIDOR_LOGIN = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';
@@ -177,7 +177,8 @@ async function irLista() {
         el('div', { class: 's' }, el('span', { class: 'status ' + it.status }, it.status), ' ', it.gerado + ' · ' + it.usuario),
         el('div', { class: 'bts' },
           it.link ? el('button', { onclick: () => window.open(it.link, '_blank') }, 'Abrir PDF') : null,
-          it.status !== 'RESERVADO' ? el('button', { onclick: () => corrigir(it.numero) }, 'Corrigir') : el('button', { onclick: () => corrigir(it.numero) }, 'Continuar'))));
+          it.status !== 'RESERVADO' ? el('button', { onclick: () => corrigir(it.numero) }, 'Corrigir') : el('button', { onclick: () => corrigir(it.numero) }, 'Continuar'),
+          el('button', { class: 'perigo', onclick: () => apagarPI(it.numero) }, 'Apagar'))));
     }
   } catch (e) { box.innerHTML = ''; box.append(el('div', { class: 'aviso' }, 'Não consegui carregar a lista: ' + e.message)); }
 }
@@ -590,7 +591,7 @@ async function gerar() {
   const bt = document.querySelector('#telaRevisao .acoes-fixas button'); bt.disabled = true; const txt0 = bt.textContent;
   try {
     const info = { tipo: p.tipo.replace('_', ' '), ot: p.ot, os: p.os, sgd: p.sgd, data: p.dataIni, municipio: p.municipio, inspetor: p.inspetor.nome, elaborador: ehLV(p.tipo) ? C('ELABORADOR_LV') : C('ELABORADOR_LM') };
-    if (!p.numero) { bt.textContent = 'Reservando número…'; p.numero = (await chamar('reservar', { info })).numero; }
+    if (!p.numero) { bt.textContent = 'Reservando número…'; const rs = await chamar('reservar', { info }); p.numero = rs.numero; if (rs.reaproveitado) toast('Usando o número ' + rs.numero + ', que estava livre (PI apagado).', 4500); }
     bt.textContent = 'Gerando PDF…';
     const bytes = await PIPDF.gerar(PDFLib, fontkit, await assets(), dadosPDF(p, p.numero, new Date()));
     const nome = nomeArquivo(p.numero, p);
@@ -627,6 +628,19 @@ function renderPronto(p, nome, bytes, link) {
       el('button', { class: 'secundario', onclick: () => renderEmail(p.dataIni) }, '✉ E-mail de validação')),
     el('div', { class: 'dois', style: 'margin-top:10px' }, el('button', { class: 'primario', onclick: () => novoSGD() }, '+ Próximo PI (SGD)'), el('button', { class: 'primario escuro', onclick: () => abrirOT(null) }, '+ PI de OT')))));
   t.append(el('iframe', { src: url, style: 'width:100%;height:70vh;border:1px solid var(--borda);border-radius:8px;background:#fff' }));
+}
+function apagarPI(numero) {
+  confirmar('Apagar o PI ' + numero + '? O PDF vai para a lixeira do Drive e o número ' + numero + ' fica livre: o próximo PI gerado vai usar esse número. Não apague PI que já foi enviado ou validado pela Enel.', async () => {
+    try {
+      await chamar('apagar', { numero });
+      await DB.del('pdf', numero).catch(() => {});
+      if (atual && atual.numero === numero) atual = null;
+      toast('PI ' + numero + ' apagado. O número ' + numero + ' será usado no próximo PI.', 4500);
+      irLista();
+    } catch (e) {
+      toast(/desconhecida/.test(e.message) ? 'O servidor ainda não tem a opção de apagar: atualize o código do Apps Script.' : 'Não consegui apagar: ' + e.message, 6000);
+    }
+  });
 }
 async function corrigir(numero) {
   try {
