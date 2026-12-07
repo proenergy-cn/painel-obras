@@ -143,7 +143,13 @@ async function testaPreApr(browser, base) {
     await DB.cfgSet('ids', [99001]); renderForm();
   });
   ok(/ok/.test(await page.textContent('#btnFaltam')), 'contador mostra obrigatórios ok depois de preencher');
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => acaoGerar(true))]);
+  // o PDF não baixa sozinho (desde a 1.5.0): só pelo botão "Baixar PDF" da tela de PDF pronto
+  let baixouSozinho = false; const sentinela = () => { baixouSozinho = true; }; page.on('download', sentinela);
+  await page.evaluate(() => acaoGerar(true));
+  await page.waitForSelector('#modalConteudo button:has-text("Baixar PDF")', { timeout: 60000 });
+  await page.waitForTimeout(800); page.off('download', sentinela);
+  ok(!baixouSozinho, 'gerar o PDF não baixa nada sozinho');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#modalConteudo button:has-text("Baixar PDF")')]);
   const arq = path.join(os.tmpdir(), 'teste-preapr.pdf'); await dl.saveAs(arq);
   let txt = '';
   try { txt = require('child_process').execFileSync('python3', ['-c', 'import sys,pypdf;print("\\n".join(p.extract_text() or "" for p in pypdf.PdfReader(sys.argv[1]).pages))', arq]).toString(); }
