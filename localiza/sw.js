@@ -1,6 +1,6 @@
 // Service worker do Localiza Obras: guarda o app e os dados para abrir sem internet
 // 06/12/2026: a base vai criptografada (dados.enc e linhas.enc); a chave fica no aparelho depois do login.
-const VERSAO = 'localiza-web-2.0-base-20261206-1342';
+const VERSAO = 'localiza-web-2.0-base-20261207-kmz-dez';
 const ARQUIVOS = ['./', './index.html', './dados.enc', './linhas.enc', './pako_inflate.min.js', './manifest.webmanifest',
                   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
