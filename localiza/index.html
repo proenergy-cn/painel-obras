@@ -693,7 +693,7 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;c
 button{font-family:inherit;cursor:pointer}
 
 /* mapa: sempre ocupando a tela toda, atrás de tudo */
-#map{position:fixed;inset:0;z-index:0;background:#1b232b}
+#map{position:fixed;inset:0;z-index:0;background:#3b4437}
 .leaflet-container{font:inherit}
 
 /* cabeçalho: só as letras, com a logo num fundo claro leve */
@@ -711,7 +711,7 @@ nav button:hover{color:#fff}
 nav button.on{color:#fff;background:rgba(255,255,255,.17);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
 
 /* painel de busca: vidro translúcido flutuando sobre o mapa */
-main{position:fixed;z-index:1000;left:14px;top:calc(var(--topo) + 8px);width:400px;max-height:calc(100dvh - var(--topo) - 24px);overflow:auto;
+main{position:fixed;z-index:1000;left:14px;top:calc(var(--topo) + 8px);width:400px;max-height:calc(100dvh - var(--topo) - 36px);overflow:auto;
   padding:14px 14px 12px;border-radius:18px;background:var(--vidro);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   border:1px solid rgba(255,255,255,.13);box-shadow:0 10px 34px rgba(0,0,0,.28);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
 body.vMapa main{display:none}
@@ -762,15 +762,17 @@ main .cred{display:none}
   color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 
 /* rodapé do mapa: legenda, contagem e aviso só com as letras */
-#rodape{position:fixed;z-index:800;left:14px;bottom:12px;max-width:calc(100vw - 280px);pointer-events:none;font-size:12px;color:#fff;
-  padding:8px 12px;border-radius:14px;background:rgba(14,21,29,.36);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+#rodape{position:fixed;z-index:800;left:14px;bottom:28px;max-width:calc(100vw - 280px);pointer-events:none;font-size:11px;color:#fff;
+  padding:5px 10px;border-radius:11px;background:rgba(14,21,29,.36);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   border:1px solid rgba(255,255,255,.12);text-shadow:0 1px 2px rgba(0,0,0,.6)}
-body:not(.vMapa) #rodape{left:428px;max-width:calc(100vw - 428px - 260px)}
-.leg{display:flex;flex-wrap:wrap;gap:3px 13px;font-weight:600}
-.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
-.leg em{font-style:normal;opacity:.8}
-#mapInfo{margin:5px 0 0;color:#fff;font-size:12.5px;font-weight:500}
-#rodape .aviso{background:none;border:0;padding:0;margin-top:3px;color:var(--alerta);font-weight:600;font-size:12px}
+body:not(.vMapa) #rodape{left:428px;bottom:12px;max-width:calc(100vw - 428px - 260px)}
+body:not(.vMapa) #rodape .aviso{display:none}
+.leg{display:flex;flex-wrap:wrap;gap:2px 10px;font-weight:600}
+.leg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:-1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+.leg em{display:none}
+#mapInfo{display:none}
+#rodape .aviso{background:none;border:0;padding:0;margin-top:2px;color:var(--alerta);font-weight:600;font-size:10.5px}
+#assin{position:fixed;z-index:800;left:14px;bottom:6px;pointer-events:none;font-size:9px;letter-spacing:.08em;color:rgba(255,255,255,.72);padding:2px 8px;border-radius:7px;background:rgba(14,21,29,.26);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .cred{font-size:10px;letter-spacing:.07em;opacity:.72;margin-top:4px}
 .leaflet-control-attribution{background:rgba(0,0,0,.28)!important;color:rgba(255,255,255,.72)!important;font-size:9px;border-radius:6px 0 0 0}
 .leaflet-control-attribution a{color:rgba(255,255,255,.85)!important}
@@ -827,11 +829,11 @@ body:not(.vMapa) #rodape{left:428px;max-width:calc(100vw - 428px - 260px)}
   .mbtn button{width:44px;height:44px}
   #bDest{top:calc(var(--topo) + 10px)}
   .leaflet-control-zoom{display:none}
-  #rodape{left:8px!important;right:8px;max-width:none!important;bottom:calc(18px + env(safe-area-inset-bottom));padding:7px 10px;font-size:11px}
-  #mapInfo{font-size:11.5px}#rodape .aviso{font-size:11px}
-  .leg em{display:none}
+  #rodape{left:8px!important;right:8px;max-width:none!important;bottom:calc(24px + env(safe-area-inset-bottom));padding:5px 9px;font-size:10.5px}
+  #assin{left:8px;bottom:calc(5px + env(safe-area-inset-bottom));font-size:8.5px}
+  main .cred{font-size:9px;opacity:.6}
   body:not(.vMapa) #rodape{display:none}
-  .leg{gap:2px 10px;font-size:11.5px}
+  .leg{gap:1px 9px}
   .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 </style>
@@ -868,7 +870,8 @@ body:not(.vMapa) #rodape{left:428px;max-width:calc(100vw - 428px - 260px)}
 </main>
 <div class="mbtn"><button onclick="centralizar()" title="Minha posição">📍</button><button id="bFundo" onclick="trocaFundo()" title="Satélite / Ruas">🛣️</button><button id="bGuarda" onclick="guardaArea()" title="Guardar esta área para usar sem sinal">📥</button></div>
 <button id="bDest" onclick="destacar(null)"></button>
-<div id="rodape"><div class="leg"><span><i style="background:#c62828"></i>Religador</span><span><i style="background:#ef8a00"></i>Fusível</span><span><i style="background:#1e5aa8"></i>Chave faca</span><span><i style="background:#7b3fa0"></i>Chave NA</span><span><i style="background:#37474f"></i>Trafo/outros</span><span><i style="background:#1f8a4c"></i>Obra aberta</span><span><i style="background:linear-gradient(90deg,#00e5ff,#ff2bd6,#ffe600);border-radius:2px;width:18px;height:4px;vertical-align:2px"></i>Alimentadores<em> (cada cor um; toque na linha para ver o nome)</em></span></div><div id="mapInfo"></div><div class="aviso">⚠️ Dados extraídos da base técnica Enel, podem conter erros. Verifique em campo a coerência das informações.</div><div class="cred">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</div></div>
+<div id="rodape"><div class="leg"><span><i style="background:#c62828"></i>Religador</span><span><i style="background:#ef8a00"></i>Fusível</span><span><i style="background:#1e5aa8"></i>Chave faca</span><span><i style="background:#7b3fa0"></i>Chave NA</span><span><i style="background:#37474f"></i>Trafo/outros</span><span><i style="background:#1f8a4c"></i>Obra aberta</span><span><i style="background:linear-gradient(90deg,#00e5ff,#ff2bd6,#ffe600);border-radius:2px;width:18px;height:4px;vertical-align:2px"></i>Alimentadores<em> (cada cor um; toque na linha para ver o nome)</em></span></div><div id="mapInfo"></div><div class="aviso">⚠️ Dados extraídos da base técnica Enel, podem conter erros. Verifique em campo a coerência das informações.</div></div>
+<div id="assin">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</div>
 <div class="toast" id="toast"></div>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1092,9 +1095,12 @@ function iniciaMapa(){
   if(MAPA){MAPA.invalidateSize();return}
   MAPA=L.map('map',{preferCanvas:true,zoomControl:false,maxZoom:19}).setView(gpsPos||[-4.6,-39.4],gpsPos?16:8);
   const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/',at='Esri, Maxar, Earthstar Geographics';
-  const sat=L.layerGroup([new TileGuardado(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{cam:'I',maxZoom:19,maxNativeZoom:17,attribution:at,keepBuffer:3,updateWhenZooming:false}),
+  // fundo de baixa resolucao sempre carregado por baixo: ao afastar o mapa a area nova aparece desfocada, nao preta
+  const base=(u,cam)=>[new TileGuardado(u,{cam,base:1,zIndex:0,minZoom:0,maxZoom:10,maxNativeZoom:6,keepBuffer:2,updateWhenZooming:false}),
+    new TileGuardado(u,{cam,base:1,zIndex:0,minZoom:11,maxZoom:19,maxNativeZoom:10,keepBuffer:2,updateWhenZooming:false})];
+  const sat=L.layerGroup([...base(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}','I'),new TileGuardado(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{cam:'I',maxZoom:19,maxNativeZoom:17,attribution:at,keepBuffer:3,updateWhenZooming:false}),
     new TileGuardado(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{cam:'R',maxZoom:19,maxNativeZoom:17,keepBuffer:3,updateWhenZooming:false})]);
-  const ruas=new TileGuardado(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{cam:'S',maxZoom:19,maxNativeZoom:17,attribution:'Esri, HERE, OpenStreetMap',keepBuffer:3,updateWhenZooming:false});
+  const ruas=L.layerGroup([...base(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}','S'),new TileGuardado(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{cam:'S',maxZoom:19,maxNativeZoom:17,attribution:'Esri, HERE, OpenStreetMap',keepBuffer:3,updateWhenZooming:false})]);
   sat.addTo(MAPA);
   L.control.zoom({position:'bottomright'}).addTo(MAPA);
   MAPA.on('dragstart',()=>{if(innerWidth<900&&!document.body.classList.contains('vMapa'))document.querySelector('main').classList.add('mini')});
@@ -1289,7 +1295,7 @@ function guardaArea(){
   if(!MAPA||guardando)return;
   if(!navigator.onLine){toast('Sem internet agora. Guarde a área quando tiver sinal.');return}
   const z0=Math.max(13,MAPA.getZoom()),z1=Math.min(17,z0+3),b=MAPA.getBounds(),lista=[];
-  const camadas=(CAMADAS.atual==='sat'?CAMADAS.sat.getLayers():[CAMADAS.ruas]);
+  const camadas=(CAMADAS.atual==='sat'?CAMADAS.sat:CAMADAS.ruas).getLayers().filter(l=>!l.options.base);
   for(let z=z0;z<=z1;z++){
     const p0=MAPA.project(b.getNorthWest(),z).divideBy(256).floor(),p1=MAPA.project(b.getSouthEast(),z).divideBy(256).floor();
     for(let x=p0.x;x<=p1.x;x++)for(let y=p0.y;y<=p1.y;y++)camadas.forEach(l=>lista.push([l._url.replace('{z}',z).replace('{x}',x).replace('{y}',y),(l.options.cam||'')+z+'/'+x+'/'+y]));
