@@ -78,7 +78,10 @@
   if ('serviceWorker' in navigator) {
     let tinha = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha) toast('App atualizado. A nova versão vale na próxima abertura.', 4000); tinha = true; });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // versão nova chegou: recarrega sozinho se ninguém estiver preenchendo uma PRÉ APR (o rascunho fica salvo de qualquer jeito)
+      if (tinha && typeof tela !== 'undefined' && tela !== 'form' && tela !== 'config' && !document.querySelector('.modal:not([hidden]), dialog[open]')) { location.reload(); return; }
+      if (tinha) toast('App atualizado. A nova versão vale na próxima abertura.', 4000); tinha = true; });
   }
   const instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (instalado) return;

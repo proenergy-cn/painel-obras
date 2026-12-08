@@ -777,7 +777,12 @@ async function renderConfig() {
 
 // ================================================================= início
 (async () => {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    // versão nova chegou: recarrega sozinho fora da tela de edição do PI
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && (tela === 'lista' || tela === 'login')) location.reload(); });
+  }
   const ses = await cfg.get('sessao');
   if (!ses) return mostrarLogin('');
   irLista();

@@ -18,9 +18,25 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;                       // login/registro (POST) vai direto para a internet
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;              // fundo de mapa: o app trata (guarda no aparelho)
-  if (req.mode === 'navigate') {
-    e.respondWith(caches.match('./index.html').then(r => r || fetch(req)));
+  if (EH_PAGINA(req, url)) {
+    e.respondWith(redePrimeiro(req, VERSAO));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
 });
+
+// página e manifest vêm sempre da internet (para nunca instalar com ícone/versão velha);
+// sem sinal (ou internet muito lenta, mais de 4 s), usa a cópia guardada no aparelho
+function redePrimeiro(req, nomeCache){
+  return caches.open(nomeCache).then(c => new Promise(res => {
+    let feito = false;
+    const fim = r => { if (!feito && r) { feito = true; res(r); } };
+    const guardada = () => c.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? c.match('./index.html') : null));
+    const t = setTimeout(() => guardada().then(fim), 4000);
+    fetch(req, { cache: 'no-cache' }).then(x => {
+      if (x.ok) c.put(req, x.clone()).catch(() => {});
+      clearTimeout(t); fim(x);
+    }).catch(() => guardada().then(r => { clearTimeout(t); fim(r || Response.error()); }));
+  }));
+}
+const EH_PAGINA = (req, u) => req.mode === 'navigate' || /(\/|index\.html|manifest\.webmanifest)$/.test(u.pathname);
