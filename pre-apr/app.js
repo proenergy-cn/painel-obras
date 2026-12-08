@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.5.3-web';
+const VERSAO = '1.5.4-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
