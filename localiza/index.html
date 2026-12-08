@@ -971,6 +971,25 @@ const mapa=(la,lo)=>'https://www.google.com/maps/search/?api=1&query='+la+','+lo
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&'ontouchend' in document);
 const apple=(la,lo,n)=>IOS?'<a class="btn cinza" href="https://maps.apple.com/?ll='+la+','+lo+'&q='+encodeURIComponent(n)+'" target="_blank">🍎 Abrir no Apple Mapas</a>':'';
 const rota=(la,lo)=>'https://www.google.com/maps/dir/?api=1&destination='+la+','+lo+'&travelmode=driving';
+// UTM (SIRGAS 2000 ~ WGS84): zona calculada pela longitude (Ceará = 24M)
+function utm(lat,lon){const a=6378137,f=1/298.257223563,k0=.9996,e2=f*(2-f),ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2,r=Math.PI/180;
+  const z=Math.floor((lon+180)/6)+1,l0=((z-1)*6-177)*r,p=lat*r,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p);
+  const N=a/Math.sqrt(1-e2*s*s),T=t*t,C=ep2*c*c,A=c*(lon*r-l0);
+  const M=a*((1-e2/4-3*e4/64-5*e6/256)*p-(3*e2/8+3*e4/32+45*e6/1024)*Math.sin(2*p)+(15*e4/256+45*e6/1024)*Math.sin(4*p)-(35*e6/3072)*Math.sin(6*p));
+  const E=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+500000;
+  let Nn=k0*(M+N*t*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));if(lat<0)Nn+=10000000;
+  return{zona:z+'CDEFGHJKLMNPQRSTUVWX'[Math.max(0,Math.min(19,Math.floor((lat+80)/8)))],e:Math.round(E),n:Math.round(Nn)}}
+const milhar=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const utmTxt=(la,lo)=>{const u=utm(la,lo);return u.zona+'  E '+milhar(u.e)+'  N '+milhar(u.n)};
+// Compartilhar: copia o link do Google Maps e abre a janela de compartilhar do aparelho (WhatsApp, etc.)
+function compartilharLocal(la,lo,nome){
+  const link=mapa(la.toFixed(6),lo.toFixed(6)),txt='📍 '+nome+'\n'+link+'\nUTM '+utmTxt(la,lo);
+  try{if(window.Nativo&&Nativo.compartilhar){Nativo.compartilhar(txt,link);toast('Link copiado');return}}catch(e){}
+  copiar(link);
+  if(navigator.share){navigator.share({title:nome,text:txt}).catch(()=>{});return}
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+
 function dist(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return 6371000*Math.hypot(x,y)}
 const fmtD=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?1:0)+' km';
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1800)}
@@ -1055,9 +1074,9 @@ function buscaEq(){
   }
   R.innerHTML='<div class="card"><span class="tag">'+esc(e[5]||e[4])+'</span><h2 style="margin-top:8px">'+e[0]+'</h2>'+
     lin('Alimentador',e[3])+lin('Potência (kVA)',e[10])+lin('Clientes',e[11])+lin('Telecomando',e[12])+
-    lin('Coordenada',e[1].toFixed(6)+', '+e[2].toFixed(6))+
+    lin('Coordenada UTM',utmTxt(e[1],e[2]))+lin('Lat, long',e[1].toFixed(6)+', '+e[2].toFixed(6))+
     '<a class="btn" href="'+mapa(e[1],e[2])+'" target="_blank">🗺️ Abrir no Google Maps</a>'+apple(e[1],e[2],e[0])+
-    '<a class="btn verde" href="'+rota(e[1],e[2])+'" target="_blank">🚗 Traçar rota</a><button class="btn cinza" onclick="verNoMapa('+e[1]+','+e[2]+',\''+e[0]+'\')">🧭 Ver no mapa do app</button></div>'+
+    '<a class="btn verde" href="'+rota(e[1],e[2])+'" target="_blank">🚗 Traçar rota</a><button class="btn linha" onclick="compartilharLocal('+e[1]+','+e[2]+',\''+esc((e[5]||e[4]||'Equipamento')+' '+e[0]+(e[3]?' · '+e[3]:'')).replace(/'/g,'')+'\')">📤 Compartilhar localização</button><button class="btn cinza" onclick="verNoMapa('+e[1]+','+e[2]+',\''+e[0]+'\')">🧭 Ver no mapa do app</button></div>'+
     '<div class="card"><h3>Desligamento</h3>'+htmlCorte(e)+'</div>'+'<div class="card"><h3>Somente Linha Viva · religadores anteriores</h3>'+htmlCadeia(e)+'</div>';
   marca(e[1],e[2],e[0]);
 }
