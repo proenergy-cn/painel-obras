@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.5.0-web';
+const VERSAO = '1.5.1-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -503,19 +503,20 @@ async function reduzirFoto(file, max = 1600){
 let LISTA_ASS = null;
 async function listaAss(){ if (!LISTA_ASS) LISTA_ASS = await (await fetch('assinaturas/lista.json')).json(); return LISTA_ASS; }
 async function assinaturaURL(nome){
-  const custom = await DB.cfgGet('ass:' + nome);
-  if (custom) return custom;
   const l = await listaAss(); const it = l.find(x => x.nome === nome);
+  // assinatura a punho (escaneada do papel, exigência da Enel) vale sempre, na frente da desenhada no celular
+  const custom = it && it.punho ? null : await DB.cfgGet('ass:' + nome);
+  if (custom) return custom;
   return it ? ((window.EMB && EMB['assinaturas/' + it.arquivo]) || 'assinaturas/' + it.arquivo) : null;
 }
 async function renderConfig(){
   const box = $('#listaAss'); box.innerHTML = '';
-  for (const { nome } of await listaAss()) {
-    const custom = await DB.cfgGet('ass:' + nome);
+  for (const { nome, punho } of await listaAss()) {
+    const custom = punho ? null : await DB.cfgGet('ass:' + nome);
     const src = await assinaturaURL(nome);
     box.append(el('div',{class:'item'},
-      el('div',{class:'ass-item'}, el('div',{class:'n'}, nome, el('div',{class:'tag'}, custom ? 'Assinatura própria' : 'Modelo de teste')), src ? el('img',{src}) : null),
-      el('div',{class:'bts'},
+      el('div',{class:'ass-item'}, el('div',{class:'n'}, nome, el('div',{class:'tag'}, punho ? 'Assinatura a punho (escaneada)' : custom ? 'Assinatura própria' : 'Modelo de teste')), src ? el('img',{src}) : null),
+      punho ? null : el('div',{class:'bts'},
         el('button',{onclick: () => desenharAss(nome)}, 'Desenhar'),
         custom ? el('button',{class:'del', onclick: async () => { await DB.cfgDel('ass:' + nome); renderConfig(); }}, 'Voltar ao modelo') : null)));
   }
