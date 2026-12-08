@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.5.1-web';
+const VERSAO = '1.5.2-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -666,10 +666,13 @@ async function gerarPDF(f){
     if (src) {
       const b = await bytesDeURL(src);
       const img = src.startsWith('data:image/jpeg') ? await doc.embedJpg(b) : await doc.embedPng(b);
-      const maxH = 17.5, maxW = d.xr - d.xl - 2;
+      // assinatura a punho: maior e um pouco abaixo do centro, passando por cima das linhas do campo como no papel
+      const punho = !!((await listaAss()).find(x => x.nome === f[k] && x.punho));
+      const recuo = punho ? 6 : 0;   // a punho pode começar um pouco antes, no espaço livre depois do rótulo
+      const maxH = punho ? 30 : 17.5, maxW = d.xr - d.xl - 2 + recuo;
       const esc = Math.min(maxH / img.height, maxW / img.width);
-      const w = img.width * esc, h = img.height * esc, cy = (d.top + d.bot) / 2;
-      pags[d.p].drawImage(img, { x: d.xl + 1, y: cy - h / 2, width: w, height: h });
+      const w = img.width * esc, h = img.height * esc, cy = (d.top + d.bot) / 2 - (punho ? 2 : 0);
+      pags[d.p].drawImage(img, { x: d.xl + 1 - recuo, y: cy - h / 2, width: w, height: h });
     } else desenharTexto(pags[d.p], d, valorPDF(f, k), fontes);
   }
   await paginasFotos(doc, fontes, f, 'fotos_local', 'FOTOS DO LOCAL', 2);
