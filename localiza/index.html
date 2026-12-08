@@ -1057,7 +1057,7 @@ function htmlCorte(e){
   if(!e[8])return '<div class="aviso">Sem elemento de corte informado no KMZ da Enel.</div>';
   const x=EQ[e[8]];
   return '<div class="prot" style="border-left-color:var(--verde);background:var(--verde2)"><div class="n" style="color:var(--verde)">Elemento de corte (desligamento)</div><b>'+esc(e[9]+' '+e[8])+'</b>'+
-    (x?'<div class="dica" style="margin:2px 0 0">'+'Afetação: <b>'+esc(afetaTxt(x))+'</b> · '+esc(x[3])+'</div><div class="acoes"><a href="'+mapa(x[1],x[2])+'" target="_blank">Ver no Maps</a><button onclick="abrirEq(\''+x[0]+'\')">Detalhes</button></div>':'')+'</div>';
+    (x?'<div class="dica" style="margin:2px 0 0">'+esc(x[3])+' · '+esc(afetaTxt(x))+'</div><div class="acoes"><a href="'+mapa(x[1],x[2])+'" target="_blank">Ver no Maps</a><button onclick="abrirEq(\''+x[0]+'\')">Detalhes</button></div>':'')+'</div>';
 }
 function buscaObra(){
   const q=document.getElementById('qObra').value.replace(/\D/g,''),R=document.getElementById('rObra');
@@ -1105,7 +1105,7 @@ function buscaEq(){
     return;
   }
   R.innerHTML='<div class="card"><span class="tag">'+esc(e[5]||e[4])+'</span><h2 style="margin-top:8px">'+e[0]+'</h2>'+
-    lin('Alimentador',e[3])+lin('Potência (kVA)',e[10])+lin('Clientes',e[11])+lin('Telecomando',e[12])+
+    lin('Alimentador',e[3])+lin('Afetação',afetaTxt(e))+lin('Telecomando',e[12])+
     lin('Coordenada UTM',utmTxt(e[1],e[2]))+lin('Lat, long',e[1].toFixed(6)+', '+e[2].toFixed(6))+
     '<a class="btn" href="'+mapa(e[1],e[2])+'" target="_blank">🗺️ Abrir no Google Maps</a>'+apple(e[1],e[2],e[0])+
     '<a class="btn verde" href="'+rota(e[1],e[2])+'" target="_blank">🚗 Traçar rota</a><button class="btn linha" onclick="compartilharLocal('+e[1]+','+e[2]+',\''+esc((e[5]||e[4]||'Equipamento')+' '+e[0]+(e[3]?' · '+e[3]:'')).replace(/'/g,'')+'\')">📤 Compartilhar localização</button><button class="btn cinza" onclick="verNoMapa('+e[1]+','+e[2]+',\''+e[0]+'\')">🧭 Ver no mapa do app</button></div>'+
@@ -1176,7 +1176,8 @@ function iniciaMapa(){
 }
 function popEq(e){
   return '<div class="pop"><b>'+e[0]+'</b><br><small>'+esc(e[5]||e[4])+' · '+esc(e[3])+'</small>'+
-    (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>'+(EQ[e[8]]?'<br><small>Afetação: <b>'+esc(afetaTxt(EQ[e[8]]))+'</b></small>':''):'')+
+    '<br><small>Afetação: <b>'+esc(afetaTxt(e))+'</b></small>'+
+    (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>':'')+
     '<div class="acoes"><button onclick="abrirEq(\''+e[0]+'\')">Ficha</button>'+(e[3]?'<button onclick="destacar(\''+e[3]+'\')">Alimentador</button>':'')+'<a href="'+rota(e[1],e[2])+'" target="_blank">Rota</a></div></div>';
 }
 
