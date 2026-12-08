@@ -1021,11 +1021,17 @@ function htmlCadeia(e){
   return c.map((p,i)=>'<div class="prot"><div class="n">'+(i+1)+'º religador anterior</div><b>'+esc(p.n)+'</b><div class="dica" style="margin:2px 0 0">'+esc(p.sub)+'</div>'+
     ((p.la||(p.cod&&EQ[p.cod]))?'<div class="acoes">'+(p.la?'<a href="'+mapa(p.la,p.lo)+'" target="_blank">Ver no Maps</a>':'')+(p.cod&&EQ[p.cod]?'<button onclick="abrirEq(\''+p.cod+'\')">Detalhes</button>':'')+'</div>':'')+'</div>').join('');
 }
+function afetaTxt(x){
+  if(!x)return '';const c=String(x[11]||'').trim(),k=String(x[10]||'').trim(),p=[];
+  p.push(c!==''?c+(c==='1'?' cliente':' clientes'):'clientes não informados');
+  if(k&&k!=='0')p.push(k+' kVA');
+  return p.join(' · ');
+}
 function htmlCorte(e){
   if(!e[8])return '<div class="aviso">Sem elemento de corte informado no KMZ da Enel.</div>';
   const x=EQ[e[8]];
   return '<div class="prot" style="border-left-color:var(--verde);background:var(--verde2)"><div class="n" style="color:var(--verde)">Elemento de corte (desligamento)</div><b>'+esc(e[9]+' '+e[8])+'</b>'+
-    (x?'<div class="dica" style="margin:2px 0 0">'+esc(x[3])+' · '+esc(x[11]||'?')+' clientes</div><div class="acoes"><a href="'+mapa(x[1],x[2])+'" target="_blank">Ver no Maps</a><button onclick="abrirEq(\''+x[0]+'\')">Detalhes</button></div>':'')+'</div>';
+    (x?'<div class="dica" style="margin:2px 0 0">'+'Afetação: <b>'+esc(afetaTxt(x))+'</b> · '+esc(x[3])+'</div><div class="acoes"><a href="'+mapa(x[1],x[2])+'" target="_blank">Ver no Maps</a><button onclick="abrirEq(\''+x[0]+'\')">Detalhes</button></div>':'')+'</div>';
 }
 function buscaObra(){
   const q=document.getElementById('qObra').value.replace(/\D/g,''),R=document.getElementById('rObra');
@@ -1144,7 +1150,7 @@ function iniciaMapa(){
 }
 function popEq(e){
   return '<div class="pop"><b>'+e[0]+'</b><br><small>'+esc(e[5]||e[4])+' · '+esc(e[3])+'</small>'+
-    (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>':'')+
+    (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>'+(EQ[e[8]]?'<br><small>Afetação: <b>'+esc(afetaTxt(EQ[e[8]]))+'</b></small>':''):'')+
     '<div class="acoes"><button onclick="abrirEq(\''+e[0]+'\')">Ficha</button>'+(e[3]?'<button onclick="destacar(\''+e[3]+'\')">Alimentador</button>':'')+'<a href="'+rota(e[1],e[2])+'" target="_blank">Rota</a></div></div>';
 }
 
