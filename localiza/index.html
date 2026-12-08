@@ -782,8 +782,8 @@ body:not(.vMapa) #rodape .aviso{display:none}
   -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 8px 26px rgba(0,0,0,.35)!important}
 .leaflet-popup-tip{background:rgba(14,21,29,.74)!important}
 .leaflet-container a.leaflet-popup-close-button{color:rgba(255,255,255,.8)}
-.pop b{font-size:15px}.pop small{color:rgba(255,255,255,.76)}.pop .acoes{display:flex;gap:6px;margin-top:9px}
-.pop .acoes a,.pop .acoes button{flex:1;font-size:13px;padding:7px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff!important;text-decoration:none;text-align:center;font-weight:600}
+.pop b{font-size:15px}.pop small{color:rgba(255,255,255,.76)}.pop .acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.pop .acoes a,.pop .acoes button{flex:1 1 auto;white-space:nowrap;font-size:13px;padding:7px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff!important;text-decoration:none;text-align:center;font-weight:600}
 .leaflet-tooltip.rot{background:rgba(255,255,255,.85);border:0;box-shadow:none;font-size:11px;font-weight:700;padding:0 3px}
 .leaflet-tooltip.rot:before{display:none}
 .leaflet-tooltip.alvo{background:rgba(14,21,29,.66);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;font-weight:700;font-size:13px;padding:4px 10px;box-shadow:0 2px 10px rgba(0,0,0,.3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
@@ -997,6 +997,8 @@ const mapa=(la,lo)=>'https://www.google.com/maps/search/?api=1&query='+la+','+lo
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&'ontouchend' in document);
 const apple=(la,lo,n)=>IOS?'<a class="btn cinza" href="https://maps.apple.com/?ll='+la+','+lo+'&q='+encodeURIComponent(n)+'" target="_blank">🍎 Abrir no Apple Mapas</a>':'';
 const rota=(la,lo)=>'https://www.google.com/maps/dir/?api=1&destination='+la+','+lo+'&travelmode=driving';
+const rua=(la,lo)=>'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+la+','+lo;
+const btnRua=(la,lo)=>'<a class="btn cinza" href="'+rua(la,lo)+'" target="_blank">👁️ Ver no Street View</a>';
 // UTM (SIRGAS 2000 ~ WGS84): zona calculada pela longitude (Ceará = 24M)
 function utm(lat,lon){const a=6378137,f=1/298.257223563,k0=.9996,e2=f*(2-f),ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2,r=Math.PI/180;
   const z=Math.floor((lon+180)/6)+1,l0=((z-1)*6-177)*r,p=lat*r,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p);
@@ -1074,7 +1076,7 @@ function buscaObra(){
     (o[1]?lin('Coordenada (ponto de entrega)',o[1].toFixed(6)+', '+o[2].toFixed(6)):'')+lin('Contrato',o[9]);
   if(o[1]){
     h+='<a class="btn" href="'+mapa(o[1],o[2])+'" target="_blank">🗺️ Abrir no Google Maps</a>'+apple(o[1],o[2],'Obra '+o[0])+
-       '<a class="btn verde" href="'+rota(o[1],o[2])+'" target="_blank">🚗 Traçar rota até a obra</a>'+'<button class="btn cinza" onclick="verNoMapa('+o[1]+','+o[2]+',\'Obra '+o[0]+'\')">🧭 Ver no mapa do app</button>'+
+       '<a class="btn verde" href="'+rota(o[1],o[2])+'" target="_blank">🚗 Traçar rota até a obra</a>'+btnRua(o[1],o[2])+'<button class="btn cinza" onclick="verNoMapa('+o[1]+','+o[2]+',\'Obra '+o[0]+'\')">🧭 Ver no mapa do app</button>'+
        '<button class="btn cinza" onclick="copiar(\''+o[1].toFixed(6)+', '+o[2].toFixed(6)+'\')">📋 Copiar coordenada</button>';
   }else{
     h+='<div class="aviso">Esta obra está sem coordenada válida na base Enel. Dá para tentar pelo endereço (precisa de internet).</div>'+
@@ -1108,7 +1110,7 @@ function buscaEq(){
     lin('Alimentador',e[3])+lin('Afetação',afetaTxt(e))+lin('Telecomando',e[12])+
     lin('Coordenada UTM',utmTxt(e[1],e[2]))+lin('Lat, long',e[1].toFixed(6)+', '+e[2].toFixed(6))+
     '<a class="btn" href="'+mapa(e[1],e[2])+'" target="_blank">🗺️ Abrir no Google Maps</a>'+apple(e[1],e[2],e[0])+
-    '<a class="btn verde" href="'+rota(e[1],e[2])+'" target="_blank">🚗 Traçar rota</a><button class="btn linha" onclick="compartilharLocal('+e[1]+','+e[2]+',\''+esc((e[5]||e[4]||'Equipamento')+' '+e[0]+(e[3]?' · '+e[3]:'')).replace(/'/g,'')+'\')">📤 Compartilhar localização</button><button class="btn cinza" onclick="verNoMapa('+e[1]+','+e[2]+',\''+e[0]+'\')">🧭 Ver no mapa do app</button></div>'+
+    '<a class="btn verde" href="'+rota(e[1],e[2])+'" target="_blank">🚗 Traçar rota</a>'+btnRua(e[1],e[2])+'<button class="btn linha" onclick="compartilharLocal('+e[1]+','+e[2]+',\''+esc((e[5]||e[4]||'Equipamento')+' '+e[0]+(e[3]?' · '+e[3]:'')).replace(/'/g,'')+'\')">📤 Compartilhar localização</button><button class="btn cinza" onclick="verNoMapa('+e[1]+','+e[2]+',\''+e[0]+'\')">🧭 Ver no mapa do app</button></div>'+
     '<div class="card"><h3>Desligamento</h3>'+htmlCorte(e)+'</div>'+'<div class="card"><h3>Somente Linha Viva · religadores anteriores</h3>'+htmlCadeia(e)+'</div>';
   marca(e[1],e[2],e[0]);
 }
@@ -1178,7 +1180,7 @@ function popEq(e){
   return '<div class="pop"><b>'+e[0]+'</b><br><small>'+esc(e[5]||e[4])+' · '+esc(e[3])+'</small>'+
     '<br><small>Afetação: <b>'+esc(afetaTxt(e))+'</b></small>'+
     (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>':'')+
-    '<div class="acoes"><button onclick="abrirEq(\''+e[0]+'\')">Ficha</button>'+(e[3]?'<button onclick="destacar(\''+e[3]+'\')">Alimentador</button>':'')+'<a href="'+rota(e[1],e[2])+'" target="_blank">Rota</a></div></div>';
+    '<div class="acoes"><button onclick="abrirEq(\''+e[0]+'\')">Ficha</button>'+(e[3]?'<button onclick="destacar(\''+e[3]+'\')">Alimentador</button>':'')+'<a href="'+rota(e[1],e[2])+'" target="_blank">Rota</a><a href="'+rua(e[1],e[2])+'" target="_blank">Street View</a></div></div>';
 }
 
 // ===== LINHAS DOS ALIMENTADORES (linhas.bin) =====
@@ -1285,7 +1287,7 @@ const CamadaPontos=L.GridLayer.extend({createTile(c){
   noRetangulo(GOB,S,W,N,E,o=>{const p=xy(o[1],o[2]);ctx.beginPath();ctx.arc(p.x,p.y,ro,0,6.2832);ctx.fillStyle='#1f8a4c';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()});
   return t;
 }});
-function popObra(o){return '<div class="pop"><b>Obra '+o[0]+'</b><br><small>'+esc(o[5])+' · '+esc(o[3])+'</small><br><small>'+esc(o[4])+'</small><div class="acoes"><button onclick="document.querySelector(\'nav button[data-a=obra]\').click();abrirObra(\''+o[0]+'\')">Ficha</button><a href="'+rota(o[1],o[2])+'" target="_blank">Rota</a></div></div>'}
+function popObra(o){return '<div class="pop"><b>Obra '+o[0]+'</b><br><small>'+esc(o[5])+' · '+esc(o[3])+'</small><br><small>'+esc(o[4])+'</small><div class="acoes"><button onclick="document.querySelector(\'nav button[data-a=obra]\').click();abrirObra(\''+o[0]+'\')">Ficha</button><a href="'+rota(o[1],o[2])+'" target="_blank">Rota</a><a href="'+rua(o[1],o[2])+'" target="_blank">Street View</a></div></div>'}
 function tocou(ev){
   const z=MAPA.getZoom();if(z<11)return;
   const pc=MAPA.latLngToContainerPoint(ev.latlng),lim=22;
@@ -1476,7 +1478,7 @@ function htmlPonto(p,salvo){
   let h='<div class="card"><span class="tag">'+(salvo?'Minha obra · salva neste aparelho':'Ponto digitado')+'</span><h2 style="margin-top:8px">'+esc(rot)+'</h2>'+
     lin('Coordenada UTM',utmTxt(la,lo))+lin('Lat, long',L6+', '+O6)+(p.quando?lin('Salva em',p.quando):'')+
     '<a class="btn" href="'+mapa(L6,O6)+'" target="_blank">🗺️ Abrir no Google Maps</a>'+(typeof apple==='function'?apple(L6,O6,rot):'')+
-    '<a class="btn verde" href="'+rota(L6,O6)+'" target="_blank">🚗 Traçar rota até o ponto</a>'+
+    '<a class="btn verde" href="'+rota(L6,O6)+'" target="_blank">🚗 Traçar rota até o ponto</a>'+btnRua(L6,O6)+
     '<button class="btn linha" onclick="compartilharLocal('+la+','+lo+',\''+nj+'\')">📤 Compartilhar localização</button>'+
     '<button class="btn cinza" onclick="verNoMapa('+la+','+lo+',\''+nj+'\')">🧭 Ver no mapa do app</button>'+
     '<button class="btn cinza" onclick="copiar(\''+L6+', '+O6+'\')">📋 Copiar lat, long</button>'+
@@ -1532,7 +1534,7 @@ function desenhaMinhas(){
   if(!MAPA)return;if(!camMinhas)camMinhas=L.layerGroup().addTo(MAPA);camMinhas.clearLayers();
   minhas().forEach(p=>L.marker([p.la,p.lo],{icon:L.divIcon({className:'',html:'<div class="minha"></div>',iconSize:[0,0]})})
     .bindPopup('<div class="pop"><b>'+esc(p.nome)+'</b><br><small>Minha obra · UTM '+esc(p.z)+' E '+milhar(Math.round(p.E))+' N '+milhar(Math.round(p.N))+'</small>'+
-      '<div class="acoes"><button onclick="abrePonto(\''+p.id+'\')">Ficha</button><a href="'+rota(p.la.toFixed(6),p.lo.toFixed(6))+'" target="_blank">Rota</a></div></div>').addTo(camMinhas));
+      '<div class="acoes"><button onclick="abrePonto(\''+p.id+'\')">Ficha</button><a href="'+rota(p.la.toFixed(6),p.lo.toFixed(6))+'" target="_blank">Rota</a><a href="'+rua(p.la.toFixed(6),p.lo.toFixed(6))+'" target="_blank">Street View</a></div></div>').addTo(camMinhas));
 }
 // ===== VISUAL 1.8: mapa sempre na tela, atras dos paineis =====
 function ajTopo(){const h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--topo',Math.round(h.getBoundingClientRect().bottom)+'px')}
