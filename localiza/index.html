@@ -758,6 +758,7 @@ main .cred{display:none}
 .leaflet-bar,.leaflet-touch .leaflet-bar{border:0!important;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:38px;font-size:20px}
 .leaflet-bar a:first-child{border-bottom:0!important}
+#bVolta{display:none!important}#bVolta.on{display:flex!important;border-color:#ffd400!important;font-size:22px}
 #bDest{position:fixed;left:50%;transform:translateX(-50%);top:16px;z-index:900;display:none;background:rgba(14,21,29,.55);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 
@@ -789,7 +790,7 @@ body:not(.vMapa) #rodape .aviso{display:none}
 .leaflet-tooltip.alvo{background:rgba(14,21,29,.66);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;font-weight:700;font-size:13px;padding:4px 10px;box-shadow:0 2px 10px rgba(0,0,0,.3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .leaflet-tooltip.alvo:before{display:none}
 .pino{width:0;height:0}
-.pino span{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#ffd400;border:3px solid #fff;box-shadow:0 0 0 0 rgba(255,212,0,.75),0 2px 6px rgba(0,0,0,.5);animation:pulsa 1.6s ease-out infinite}
+.pino span{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#ffd400;border:3px solid #fff;box-shadow:0 0 0 0 rgba(255,212,0,.75),0 2px 6px rgba(0,0,0,.5);animation:pulsa 1.6s ease-out 3}
 @keyframes pulsa{to{box-shadow:0 0 0 22px rgba(255,212,0,0),0 2px 6px rgba(0,0,0,.5)}}
 
 .toast{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));max-width:86vw;text-align:center;transform:translateX(-50%);background:rgba(14,21,29,.72);
@@ -893,7 +894,7 @@ body:not(.vMapa) #rodape .aviso{display:none}
   <section class="aba" id="mapa"></section>
   <div class="cred">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</div>
 </main>
-<div class="mbtn"><button onclick="centralizar()" title="Minha posição">📍</button><button id="bFundo" onclick="trocaFundo()" title="Satélite / Ruas">🛣️</button><button id="bGuarda" onclick="guardaArea()" title="Guardar esta área para usar sem sinal">📥</button></div>
+<div class="mbtn"><button id="bVolta" onclick="voltaMapa()" title="Voltar o mapa como estava (Esc)">↩</button><button onclick="centralizar()" title="Minha posição">📍</button><button id="bFundo" onclick="trocaFundo()" title="Satélite / Ruas">🛣️</button><button id="bGuarda" onclick="guardaArea()" title="Guardar esta área para usar sem sinal">📥</button></div>
 <button id="bDest" onclick="destacar(null)"></button>
 <div id="rodape"><div class="leg"><span><i style="background:#c62828"></i>Religador</span><span><i style="background:#ef8a00"></i>Fusível</span><span><i style="background:#1e5aa8"></i>Chave faca</span><span><i style="background:#7b3fa0"></i>Chave NA</span><span><i style="background:#37474f"></i>Trafo/outros</span><span><i style="background:#1f8a4c"></i>Obra aberta</span><span><i style="background:#ff4fa3;border-radius:2px;transform:rotate(45deg)"></i>Minha obra</span><span><i style="background:linear-gradient(90deg,#00e5ff,#ff2bd6,#ffe600);border-radius:2px;width:18px;height:4px;vertical-align:2px"></i>Alimentadores<em> (cada cor um; toque na linha para ver o nome)</em></span></div><div id="mapInfo"></div><div class="aviso">⚠️ Dados extraídos da base técnica Enel, podem conter erros. Verifique em campo a coerência das informações.</div></div>
 <div id="assin">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</div>
@@ -1324,11 +1325,30 @@ function centraLivre(ll,z,anima){
   if(anima)MAPA.flyTo(alvo,z,{duration:1.1});else MAPA.setView(alvo,z,{animate:false});
 }
 function marca(la,lo,rot){
-  iniciaMapa();seguir=false;if(destaque)destaque.remove();
+  iniciaMapa();if(!destaque&&!ANTES)ANTES={c:MAPA.getCenter(),z:MAPA.getZoom(),s:seguir};seguir=false;if(destaque)destaque.remove();document.getElementById('bVolta').classList.add('on');
   destaque=L.marker([la,lo],{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:'<div class="pino"><span></span></div>',iconSize:[0,0]})})
     .bindTooltip(esc(rot),{permanent:true,direction:'top',offset:[0,-16],className:'alvo'}).addTo(MAPA);
   centraLivre([la,lo],Math.max(MAPA.getZoom(),17),true);
 }
+let ANTES=null;
+// Voltar: tira o pino da busca, fecha o balão, limpa a pesquisa e devolve o mapa para onde estava (botão ↩, Esc ou voltar do Android)
+function voltaMapa(){
+  const tinha=!!destaque;
+  if(!tinha){if(typeof DEST!=='undefined'&&DEST!==null){destacar(null);return true}return false}
+  destaque.remove();destaque=null;document.getElementById('bVolta').classList.remove('on');
+  if(MAPA)MAPA.closePopup();
+  ['qObra','qEq'].forEach(i=>{const e=document.getElementById(i);if(e)e.value=''});
+  ['rObra','rEq','rUtm'].forEach(i=>{const e=document.getElementById(i);if(e)e.innerHTML=''});
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(innerWidth<900)document.querySelector('main').classList.add('mini');
+  if(MAPA&&ANTES){const a=ANTES;MAPA.flyTo(a.c,a.z,{duration:.8});if(a.s)setTimeout(()=>{seguir=true},900)}
+  ANTES=null;return true;
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;const lg=document.getElementById('login');
+  if(lg&&getComputedStyle(lg).display!=='none')return;
+  if(voltaMapa())e.preventDefault();
+});
 function verNoMapa(la,lo,rot){
   if(innerWidth<900)document.querySelector('nav button[data-a=mapa]').click();   // no celular, recolhe o painel
   setTimeout(()=>marca(la,lo,rot),60);
@@ -1389,7 +1409,7 @@ function obrasPerto(){
   {enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 // ===== CONTROLE DE ACESSO (usuário/senha + registro de uso na planilha Google) =====
-const API='https://script.google.com/macros/s/AKfycbzGxae_vJbcoPtywH2JH7ooD9LN3VmmQHMeryFhoF_gr-YmnDVQ__Wgmf-hIaRHC36xvA/exec',VERSAO='web-1.8',DIAS=7;
+const API='https://script.google.com/macros/s/AKfycbzGxae_vJbcoPtywH2JH7ooD9LN3VmmQHMeryFhoF_gr-YmnDVQ__Wgmf-hIaRHC36xvA/exec',VERSAO='web-1.8.8',DIAS=7;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const EH_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&'ontouchend' in document);
 let APARELHO=LS.get('aparelho',null);
