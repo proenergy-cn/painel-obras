@@ -17,9 +17,14 @@ function corrigirTokens(s, ctx) {
     const alim = a.replace(/^0/, 'O') + '01' + b + c.replace(/O/, '0').replace(/[Il]/, '1').replace(/S/, '5');
     return ' '.slice(1) + alim;
   });
-  if (ctx.alimentador) {
-    const A = ctx.alimentador.split('/')[0].trim();
-    t = t.replace(/(?<![A-Z0-9])[A-Z0O]{3}[0O]{1,2}1[A-Z][0-9A-F](?![A-Z0-9])/g, m => (dist(m.replace(/^O/, 'Q'), A) <= 2 || dist(m, A) <= 2) ? A : m);
+  if (ctx.alimentador) {     // pode ter mais de um (JMA01M4/JMA01M8): fica com o mais parecido
+    const AS = ctx.alimentador.split('/').map(x => x.trim()).filter(Boolean);
+    t = t.replace(/(?<![A-Z0-9])[A-Z0O]{3}[0O]{1,2}1[A-Z][0-9A-F](?![A-Z0-9])/g, m => {
+      if (AS.indexOf(m) >= 0) return m;
+      let melhor = m, md = 3;
+      for (const A of AS) { const dd = Math.min(dist(m.replace(/^O/, 'Q'), A), dist(m, A)); if (dd < md) { md = dd; melhor = A; } }
+      return melhor;
+    });
   }
   // cabos AM50 / AM050 / CA4 (OCR: AMOSO, AMB5O, AMO5O, AMB50O)
   t = t.replace(/(?<![A-Z0-9])AM[B8]?([0-9OSB]{1,4})(?![A-Z0-9])/g, (m, d) => {
@@ -211,7 +216,7 @@ function ler(paginas, ctx) {
     const papeis = [
       [/Resp\S*\s*pel[oa]\s*Desl/i, 'resp'], [/Resp\S*\s*pel[oa]\s*Interv/i, 'resp'],
       [/Resp\S*\s*(Desl|Interv)\S*\s*Supl/i, 'suplente'], [/Encarreg\S*\s*de\s*Trabalho\s*1/i, 'enc1'],
-      [/Encarreg\S*\s*de\s*Trabalho\s*2/i, 'enc2'], [/T.cnico/i, 'tecnico']];
+      [/Encarreg\S*\s*de\s*Trabalho\s*2/i, 'enc2'], [/Encarreg\S*\s*de\s*Trabalho\s*3/i, 'enc3'], [/T.cnico/i, 'tecnico']];
     for (const l of todas) {
       const P = paginas[l.p];
       for (const [re, k] of papeis) {

@@ -389,18 +389,23 @@ async function lerSGD() {
     const doc = await pj.getDocument({ data: atual.sgdBytes.slice() }).promise;
     const n = Math.min(doc.numPages, 2), paginas = [], imagens = [];
     const tab = await tabelas().catch(() => ({ pessoas: [] }));
-    progresso('Preparando a leitura (na primeira vez baixa ~6 MB)…', 0.08);
-    const w = await ocrWorker();
+    let w = null;
+    const temTexto = (await (await doc.getPage(1)).getTextContent()).items.filter(x => x.str.trim()).length > 30;
+    if (!temTexto) { progresso('Preparando a leitura (na primeira vez baixa ~6 MB)…', 0.08); w = await ocrWorker(); }
     for (let i = 1; i <= n; i++) {
       progresso(`Lendo a página ${i} de ${n} do SGD…`, 0.15 + (i - 1) * 0.38);
       const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 400 / 72 });
       const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
       await pg.render({ canvasContext: g, viewport: vp }).promise;
-      const r = await w.recognize(cv, {}, { blocks: true, text: true });
-      const linhas = [];
-      for (const b of r.data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines)
-        linhas.push({ t: l.text.trim(), b: l.bbox, w: l.words.map(x => ({ t: x.text, b: x.bbox })) });
+      // SGD com texto de verdade (ex.: Fortaleza): lê direto, sem OCR; SGD "desenhado" (Centro Norte): OCR
+      let linhas = await linhasDoTexto(pj, pg, vp).catch(() => null);
+      if (!linhas) {
+        const r = await (w || (w = await ocrWorker())).recognize(cv, {}, { blocks: true, text: true });
+        linhas = [];
+        for (const b of r.data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines)
+          linhas.push({ t: l.text.trim(), b: l.bbox, w: l.words.map(x => ({ t: x.text, b: x.bbox })) });
+      }
       paginas.push({ W: cv.width, H: cv.height, linhas });
       const peq = document.createElement('canvas'); peq.width = 1100; peq.height = Math.round(cv.height * 1100 / cv.width);
       peq.getContext('2d').drawImage(cv, 0, 0, peq.width, peq.height); imagens.push(peq.toDataURL('image/jpeg', 0.8));
@@ -419,6 +424,39 @@ async function lerSGD() {
   } catch (e) {
     console.error(e); $('#progresso').innerHTML = ''; $('#progresso').append(el('div', { class: 'aviso' }, 'Erro ao ler o SGD: ' + (e.message || e)));
   } finally { bt.disabled = false; }
+}
+
+// texto embutido no PDF → linhas no mesmo formato do OCR (coordenadas em 400 dpi)
+async function linhasDoTexto(pj, pg, vp) {
+  const tc = await pg.getTextContent();
+  const itens = [];
+  for (const it of tc.items) {
+    const str = (it.str || '').replace(/\s+/g, ' ');
+    if (!str.trim()) continue;
+    const m = pj.Util.transform(vp.transform, it.transform);
+    const fh = Math.hypot(m[2], m[3]) || 30, x0 = m[4], base = m[5];
+    const larg = (it.width || 0) * vp.scale || str.length * fh * 0.5;
+    itens.push({ str, x0, x1: x0 + larg, y0: base - fh * 0.8, y1: base + fh * 0.2, base, fh });
+  }
+  if (itens.length < 30) return null;
+  itens.sort((a, b) => a.base - b.base || a.x0 - b.x0);
+  const grupos = [];
+  for (const it of itens) {
+    const g = grupos[grupos.length - 1];
+    if (g && Math.abs(it.base - g.base) <= Math.min(it.fh, g.fh) * 0.35) g.its.push(it); else grupos.push({ base: it.base, fh: it.fh, its: [it] });
+  }
+  return grupos.map(g => {
+    const its = g.its.sort((a, b) => a.x0 - b.x0), w = [];
+    for (const it of its) {
+      const cw = (it.x1 - it.x0) / Math.max(1, it.str.length); let pos = 0;
+      for (const parte of it.str.split(' ')) {
+        if (parte) w.push({ t: parte, b: { x0: it.x0 + pos * cw, x1: it.x0 + (pos + parte.length) * cw, y0: it.y0, y1: it.y1 } });
+        pos += parte.length + 1;
+      }
+    }
+    const b = { x0: Math.min(...its.map(i => i.x0)), x1: Math.max(...its.map(i => i.x1)), y0: Math.min(...its.map(i => i.y0)), y1: Math.max(...its.map(i => i.y1)) };
+    return { t: w.map(x => x.t).join(' '), b, w };
+  });
 }
 
 // ---------------------------------------------------------------- regras de montagem do PI
@@ -461,7 +499,8 @@ function inspetorFOR(nomeSGD, chavePlan) {
   const i = casa(nomeSGD) || casa(chavePlan);
   if (i) return { chave: i.CHAVE_PLANILHA_SGD, nome: i.NOME || i.CHAVE_PLANILHA_SGD, email: i.EMAIL || '' };
   const nome = nomeSGD || chavePlan || '';
-  return { chave: norm(nome), nome, email: '' };
+  const leg = String(nome).includes(';') ? nome.split(';').map(x => x.trim()).reverse().join(' ') : nome;      // "SOBRENOMES ; NOME" → "NOME SOBRENOMES"
+  return { chave: norm(nome), nome: leg, email: '' };
 }
 function montarDoSGD(lido, plan) {
   const p = atual, ok = (v, onde) => { if (!v) p.conferir[onde] = true; return v || ''; };
@@ -500,11 +539,12 @@ function montarDoSGD(lido, plan) {
 
 function montarFOR(p, lido, plan, ps, ok) {
   const alim = (plan && plan.ALIMENTADOR) || (lido.obs && lido.obs.alim) || '';
-  const inst = (lido.instalacao || []).join(' / ') || (plan && plan['ELEMENTO DE CORTE'] && plan['ELEMENTO DE CORTE'] !== '0' ? plan['ELEMENTO DE CORTE'] : '');
-  p.local = (p.tipo === 'TET_MT' ? '' : 'Instalação solicitada: ' + inst + '/ ') + 'Alimentador: ' + alim + '/ Coordenadas: ' +
+  const inst = String((lido.instalacao || [])[0] || (plan && plan['ELEMENTO DE CORTE'] && plan['ELEMENTO DE CORTE'] !== '0' ? plan['ELEMENTO DE CORTE'] : '')).replace(/^EM\s+/i, '').trim();
+  const cm = /\(?\s*(\d{6})\s*[,;]\s*(\d{7})\s*\)?/.exec(lido.servico || '');      // 1ª coordenada citada no serviço
+  p.local = (p.tipo === 'TET_MT' || !inst ? '' : 'Instalação solicitada: ' + inst + '/ ') + 'Alimentador: ' + alim + '/ Coordenadas: ' + (cm ? cm[1] + ',' + cm[2] : '') +
     '\n' + [p.endereco, p.municipio].filter(Boolean).join(' - ');
-  p.encarregado = ok(ps.enc1 || ps.resp, 'encarregado');
-  const outros = [ps.resp, ps.enc1, ps.enc2, ps.suplente, ps.tecnico].filter(x => x && x !== p.encarregado);
+  p.encarregado = ok(ps.resp || ps.enc1, 'encarregado');      // Fortaleza: encarregado = responsável pela intervenção/desligamento do SGD
+  const outros = [ps.suplente, ps.enc1, ps.enc2, ps.enc3].filter(x => x && x !== p.encarregado);      // técnico de segurança não entra
   p.encSuplente = [...new Set(outros)].join('\n'); p.supSuplente = p.encSuplente;
   p.supervisor = '';
   const h = hospitalDe(p.municipio); p.hospital = { nome: h.nome, endereco: h.endereco }; if (!h.salvo) p.conferir.hospital = true;
