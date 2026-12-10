@@ -127,7 +127,9 @@ async function gerar(PDFLib, fontkit, assets, d) {
   if (d.croqui && d.croqui.bytes) croqui = d.croqui.tipo === 'png' ? await doc.embedPng(d.croqui.bytes) : await doc.embedJpg(d.croqui.bytes);
 
   const nivel = d.nivel || (d.tipo === 'DESL_BT' || d.tipo === 'TET_BT' ? 'BT' : 'MT');
-  const code = `PI-CE-${nivel} - 8410 - PROE - ${d.numero}`;
+  const FOR = d.regional === 'FOR';
+  const code = FOR ? `PI-CE-${nivel} – 8350 - PROE${d.numero ? ' - ' + d.numero : ''}` : `PI-CE-${nivel} - 8410 - PROE - ${d.numero}`;
+  const notaTxt = FOR ? 'Projeto | Nota: ' + (d.ot || '') : 'Projeto | Nota: OT: ' + (d.ot || '');
   const headers = [];            // {page, land, dataVal}
   let page, W, H, y, land, X0, X1, BOTTOM;
 
@@ -216,7 +218,8 @@ async function gerar(PDFLib, fontkit, assets, d) {
     text('Versão nº. 09 data: 14/09/2026', land ? 25.2 : 9.5, land ? 21.2 : 30.5, 'A', 6, NAVY);
     text('FOR-HeS-0002-INBR', land ? 707.9 : 461.3, land ? 550.9 : 797.6, 'A', 8);
     const bx0 = 56.85, bx1 = land ? 786.6 : 538.45, cL = land ? 160.5 : 141.75, cR = land ? 601 : 340.25;
-    const rows = land ? [35.65, 49.55, 76.95, 91.0] : [35.65, 49.55, 76.95, 90.95, 104.9];
+    const rows = FOR ? (land ? [35.65, 49.55, 63.5, 77.45] : [35.65, 49.55, 63.25, 76.95, 90.95])
+                     : (land ? [35.65, 49.55, 76.95, 91.0] : [35.65, 49.55, 76.95, 90.95, 104.9]);
     const yb = rows[rows.length - 1];
     hline(bx0, bx1, rows[0]); hline(bx0, bx1, yb);
     for (let i = 1; i < rows.length - 1; i++) hline(cR, bx1, rows[i]);
@@ -225,18 +228,24 @@ async function gerar(PDFLib, fontkit, assets, d) {
     p.drawImage(logo, { x: land ? 60 : 57.5, y: H - (rows[0] + yb) / 2 - lh / 2, width: lw, height: lh });
     const tc = (cL + cR) / 2;
     const t1 = 'PLANO DE INTERVENÇÃO (PI)';
-    text(t1, tc - tw(t1, 'B', 14) / 2, land ? 51.6 : 52.4, 'B', 14);
-    if (land) { const t2 = 'Planejamento da execução de trabalhos Enel Grids Brasil'; text(t2, tc - tw(t2, 'I', 10) / 2, 68, 'I', 10); }
+    const dy = FOR ? (land ? -6.5 : -6) : 0;
+    text(t1, tc - tw(t1, 'B', 14) / 2, (land ? 51.6 : 52.4) + dy, 'B', 14);
+    if (land) { const t2 = 'Planejamento da execução de trabalhos Enel Grids Brasil'; text(t2, tc - tw(t2, 'I', 10) / 2, 68 + dy, 'I', 10); }
     else {
       const t2 = 'Planejamento da execução de trabalhos', t3 = 'Enel Grids Brasil';
-      text(t2, tc - tw(t2, 'I', 10) / 2, 68.7, 'I', 10); text(t3, tc - tw(t3, 'I', 10) / 2, 81, 'I', 10);
+      text(t2, tc - tw(t2, 'I', 10) / 2, 68.7 + dy, 'I', 10); text(t3, tc - tw(t3, 'I', 10) / 2, 81 + dy, 'I', 10);
     }
     const hx = cR + 5.6;
     text(code, hx, 37.3, 'R', 11);
-    text('Projeto | Nota: OT: ' + (d.ot || ''), hx, 52.1, 'R', 11);
-    text('OS: ' + (d.os || ''), hx, 65.4, 'R', 11);
-    if (!land) text('Data Validação (PI): ' + (d.dataValid || ''), hx, 79.5, 'R', 11);
-    headers.push({ page: p, land, x: hx, y: land ? 79.5 : 93.4, H });
+    text(notaTxt, hx, FOR ? 51.4 : 52.1, 'R', 11);
+    if (FOR) {
+      if (!land) text('Data Validação (PI): ' + (d.dataValid || ''), hx, 65.1, 'R', 11);
+      headers.push({ page: p, land, x: hx, y: land ? 65.3 : 78.8, H });
+    } else {
+      text('OS: ' + (d.os || ''), hx, 65.4, 'R', 11);
+      if (!land) text('Data Validação (PI): ' + (d.dataValid || ''), hx, 79.5, 'R', 11);
+      headers.push({ page: p, land, x: hx, y: land ? 79.5 : 93.4, H });
+    }
     y = yb + 1.6;
   }
 
@@ -292,28 +301,36 @@ async function gerar(PDFLib, fontkit, assets, d) {
     linha([{ x0: areaCols[0], x1: areaCols[1], runs: [T('Área de Atuação', 'B', 10), T(':', 'R', 10)] }]
       .concat(nomes.map((n, i) => ({ x0: areaCols[i + 1], x1: areaCols[i + 2], align: 'center', runs: [T(n + ' ', 'R', 10), BX(sel.includes(n))] }))));
   }
-  areaAtuacao(d.areaProe || ['PM']);
+  const areaProeFOR = d.tipo === 'DESL_MT' || d.tipo === 'DESL_BT' ? ['UT MT', 'CE'] : d.tipo === 'TET_BT' ? ['UT MT'] : ['UT MT', 'PM'];
+  areaAtuacao(d.areaProe || (FOR ? areaProeFOR : ['PM']));
   navy('Contato Enel Grids – Representante da Unidade de Gestão da Atividade');
-  linha([{ x0: X0, x1: meio, runs: [T('Nome: ' + (d.enelNome || 'WAGNER BUTTARELLI'))] },
-         { x0: meio, x1: X1, runs: [T('Telefone Corporativo: ' + (d.enelFone || '+55 88 9903-1666'))] }]);
-  full([T('E-mail: '), T(d.enelEmail || 'wagner.buttarelli@enel.com', 'R', 11, { c: LINK, u: true })]);
-  areaAtuacao(d.areaEnel || ['PM']);
+  const enelPad = FOR ? ['Vitor Santiago Barreto', '88 9 9905-5426', 'vitor.barreto@enel.com'] : ['WAGNER BUTTARELLI', '+55 88 9903-1666', 'wagner.buttarelli@enel.com'];
+  linha([{ x0: X0, x1: meio, runs: [T('Nome: ' + (d.enelNome || enelPad[0]))] },
+         { x0: meio, x1: X1, runs: [T('Telefone Corporativo: ' + (d.enelFone || enelPad[1]))] }]);
+  full([T('E-mail: '), T(d.enelEmail || enelPad[2], 'R', 11, { c: LINK, u: true })]);
+  areaAtuacao(d.areaEnel || (FOR ? ['UT MT'] : ['PM']));
   navy('Informações gerais da atividade a ser executada');
-  full([T('Descrição da atividade', 'B', 10)]);
+  full([T('Descrição da atividade', 'B', 10)].concat(FOR ? [T(' (Referência: lista de Baremos/VOZ de atividades):', 'I', 7)] : []));
   full([T(d.descricao || '')], { lh: 15.45 });
   navy('N°. Documento de Autorização Enel Grids Brasil (Programado)');
   {
     const desl = d.tipo === 'DESL_MT' || d.tipo === 'DESL_BT';
     const tet = d.tipo === 'TET_BT' || d.tipo === 'TET_MT';
-    const esq = [T(d.tipo === 'TET_MT' ? 'Plano de Trabalho (Rede Energizada ):' : 'Plano de Trabalho (Rede Desenergizada ):', 'B', 10)];
-    if (desl) esq.push(T(' ' + d.sgd, 'B', 10), { br: true }, T('DESL ' + nivel, 'B', 10));
+    const esq = [T(d.tipo === 'TET_MT' && !FOR ? 'Plano de Trabalho (Rede Energizada ):' : 'Plano de Trabalho (Rede Desenergizada ):', 'B', 10)];
     const dir = [T('Autorização de Trabalho (Em Tensão):', 'B', 10)];
-    if (tet) dir.push(T(' ' + d.sgd + ' TET ' + nivel, 'B', 10));
+    if (FOR) {
+      const pl = d.sgdPlano != null ? d.sgdPlano : (desl ? d.sgd : ''), au = d.sgdAutoriz != null ? d.sgdAutoriz : (tet ? d.sgd : '');
+      if (pl) esq.push(T(' ' + pl, 'R', 10));
+      if (au) dir.push(T(' ' + au, 'R', 10));
+    } else {
+      if (desl) esq.push(T(' ' + d.sgd, 'B', 10), { br: true }, T('DESL ' + nivel, 'B', 10));
+      if (tet) dir.push(T(' ' + d.sgd + ' TET ' + nivel, 'B', 10));
+    }
     linha([{ x0: X0, x1: meio, runs: esq }, { x0: meio, x1: X1, runs: dir }]);
   }
   full([T('Identificação PRÉ-APR:', 'B', 10), T(' ' + (d.preApr || ''), 'R', 11)]);
   navy('N°. Documento de Autorização Enel Grids Brasil (Emergencial AT)');
-  full([T('N°. Autorização:', 'B', 10), T(d.tipo === 'OT' ? '' : ' ' + d.sgd, 'B', 10)]);
+  full([T('N°. Autorização:', 'B', 10), T(d.tipo === 'OT' || FOR ? '' : ' ' + d.sgd, 'B', 10)]);
   navy('Local de execução dos trabalhos:');
   const nivCols = [X0, 291.0, 386.4, 437.6, 497.0, X1];
   function linhaNivel(primeira) {
@@ -345,10 +362,19 @@ async function gerar(PDFLib, fontkit, assets, d) {
 
   // ================================================================ PÁGINA 3 – emergência
   novaPagina(false);
-  full([T(d.apoio || 'NÃO SE APLICA', 'I', 7)], { h: 24 });
+  if (FOR) full([T(d.apoio || 'Não aplicável na execução desta atividade\nNECESSITA APOIO NO TRÂNSITO?\nREMOÇÃO/DESLOC DE REDES COMPARTILHADAS?', 'R', 11)], { h: 24 });
+  else full([T(d.apoio || 'NÃO SE APLICA', 'I', 7)], { h: 24 });
   y += 0;
   navy('Plano de Emergência em Caso de Acidentes', '(Detalhar o Plano de Emergência para a atividade – Protocolo de resposta em caso de acidente no transcurso da atividade):');
-  {
+  if (FOR) {
+    const hosp = d.hospital || {};
+    const L = ['EMERGÊNCIA PROENERGY: (85) 9 9602-0598', 'PG 10', 'COORDENADOR – 085 997081616', 'ENG. DE SEGURANÇA - 085 999014481',
+      'TECNICO DE SEGURANÇA – 85 98223-4511', 'RESPONSAVEL MEIO AMBIENTE – 85 99786-0051', 'SAMU – 192', 'CORPO DE BOMBEIROS – 193', 'POLICIA MILITAR - 190'];
+    full([T(L.join('\n')), { br: true }, T('Hospital: '), T(hosp.nome || '', 'R', 11, { c: LINK, u: true }), { br: true }, T('Endereço: ' + (hosp.endereco || ''))],
+      { lh: 15.45, padT: 4, padB: 12 });
+    linha([{ x0: X0, x1: X1, fill: VERDE, runs: [T('Importante:', 'BI', 9), T(' Para trabalhos em ', 'I', 9), T('Rede Desenergizada', 'BI', 9),
+      T(', o aterramento e curto-circuito no local de trabalho, e a realização da condição de equipotencialidade constituem os fatores fundamentais de segurança contra o risco de choque elétrico!', 'I', 9)] }]);
+  } else {
     const y0 = y, tx = 63.9;
     const par = (t, yy) => text(t, tx, yy, 'R', 12);
     par('Em caso de emergência, seguir o PG-10 - Preparação e resposta a emergência - tratado em', y0 + 30);
@@ -388,7 +414,7 @@ async function gerar(PDFLib, fontkit, assets, d) {
 
   // ================================================================ PÁGINA 4+ – plano de execução (paisagem)
   novaPagina(true);
-  y = 92.8;
+  y = FOR ? 79.5 : 92.8;
   const mid = 438.8;
   linha([{ x0: X0, x1: mid, runs: [T('Responsável pela Intervenção', 'B', 10), T(' (Supervisor):', 'R', 10)] },
          { x0: mid, x1: X1, runs: [T('Encarregado de Trabalhos', 'B', 10), T(' (Local de trabalho objeto da intervenção):', 'R', 10)] }]);
@@ -409,12 +435,42 @@ async function gerar(PDFLib, fontkit, assets, d) {
   // bloco de assinaturas (não pode quebrar)
   {
     const sc = [X0, 354.2, 573.9, X1];
-    if (y + 29.6 + 64 > BOTTOM + 10) novaPagina(true);
+    if (y + 29.6 + (FOR ? 100 : 64) > BOTTOM + 10) novaPagina(true);
     linha([{ x0: sc[0], x1: sc[1], fill: NAVY, align: 'center', valign: 'middle', runs: [T('Observações', 'B', 10, { c: [1, 1, 1] })] },
            { x0: sc[1], x1: sc[2], fill: NAVY, align: 'center', runs: [T('Responsável Técnico Elaborador PI', 'B', 10, { c: [1, 1, 1] }), { br: true }, T('(Unidade Executante)', 'R', 9, { c: [1, 1, 1] })] },
            { x0: sc[2], x1: sc[3], fill: NAVY, align: 'center', runs: [T('Validador / Aprovador', 'B', 10, { c: [1, 1, 1] }), { br: true }, T('(Enel – Unid. Resp. Gestão da Atividade)', 'R', 9, { c: [1, 1, 1] })] }],
       { h: 29.6, semQuebra: true });
     const ass = d.assinatura;
+    const obsRuns = [T('Zona de Trabalho (Rede Desenergizada):', 'B', 9), T(' Local de Trabalho onde serão executadas as atividades entre pontos de aterramentos.', 'R', 9), { br: true },
+      T('Area de trabalho (Em Tensão):', 'B', 9), T(' Local de Trabalho onde serão executados trabalhos sem implementação de aterramentos (apenas com isolamento da rede ou mesmo com a rede com tensão).', 'R', 9)];
+    if (FOR) {
+      // Fortaleza: "Atesto..." + assinatura + nome + matrícula, e linha de Data/Hora (Observações ocupa as duas linhas)
+      const h1 = 84, h2 = 16;
+      const yA = y, ls = quebrar(obsRuns, sc[1] - sc[0] - 10.9);
+      desenharLinhas(ls, sc[0] + 5.45, yA + (h1 + h2 - altLinhas(ls)) / 2, sc[1] - sc[0] - 10.9);
+      const x = sc[1], w = sc[2] - sc[1];
+      text('Atesto que todos os profissionais relacionados estão aptos', x + 4, yA + 2, 'R', 9);
+      text('para os trabalhos autorizados:', x + 4, yA + 13, 'R', 9);
+      const m = /(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2})/.exec((ass && ass.data) || '');
+      if (ass) {
+        const lw2 = 70, lh2 = lw2 * logoSig.height / logoSig.width, ys = yA + 26;
+        page.drawImage(logoSig, { x: x + 4, y: H - ys - 30 / 2 - lh2 / 2, width: lw2, height: lh2, opacity: 0.85 });
+        const tx = x + 4 + lw2 + 5, larg = x + w - tx - 3;
+        const l2 = quebrar([T('Assinado eletronicamente por ', 'R', 7), T(ass.nome, 'R', 7), { br: true }, T('Data: ' + ass.data, 'R', 7)], larg);
+        desenharLinhas(l2, tx, ys + (30 - altLinhas(l2, 8.5)) / 2, larg, 'left', 8.5);
+        text(ass.nome, x + 4, yA + 58, 'R', 9);
+        text('MATRICULA: ' + (ass.matricula || ''), x + 4, yA + 70, 'R', 9);
+      }
+      const ym = yA + h1, xs = [sc[1], (sc[1] + sc[2]) / 2, sc[2], (sc[2] + sc[3]) / 2, sc[3]];
+      const dd = m ? `${m[3]}/${m[2]}/${m[1]}` : '', hh = m ? `${m[4]}:${m[5]}` : '';
+      [['Data: ' + dd, 'Hora: ' + hh, 'Data:', 'Hora:']].forEach(v => v.forEach((t, i) => {
+        text(t, (xs[i] + xs[i + 1]) / 2 - tw(t, 'R', 9) / 2, ym + 3, 'R', 9);
+      }));
+      hline(sc[0], sc[3], yA); hline(sc[1], sc[3], ym); hline(sc[0], sc[3], ym + h2);
+      [sc[0], sc[1], sc[2], sc[3]].forEach(xx => vline(xx, yA, ym + h2));
+      vline(xs[1], ym, ym + h2); vline(xs[3], ym, ym + h2);
+      y = ym + h2;
+    } else
     linha([{ x0: sc[0], x1: sc[1], runs: [T('Zona de Trabalho (Rede Desenergizada):', 'B', 9), T(' Local de Trabalho onde serão executadas as atividades entre pontos de aterramentos.', 'R', 9), { br: true },
               T('Area de trabalho (Em Tensão):', 'B', 9), T(' Local de Trabalho onde serão executados trabalhos sem implementação de aterramentos (apenas com isolamento da rede ou mesmo com a rede com tensão).', 'R', 9)] },
            { x0: sc[1], x1: sc[2], runs: [], desenho: (x, yy, w, h) => {
@@ -441,8 +497,8 @@ async function gerar(PDFLib, fontkit, assets, d) {
     for (const it of m.hdr) {
       const yTop = it.y - 11 * 0.952;   // baseline -> topo
       if (it.k === 'code') text(code, it.x, yTop, 'R', 11);
-      if (it.k === 'ot') text('Projeto | Nota: OT: ' + (d.ot || ''), it.x, yTop, 'R', 11);
-      if (it.k === 'os') text('OS: ' + (d.os || ''), it.x, yTop, 'R', 11);
+      if (it.k === 'ot') text(notaTxt, it.x, yTop, 'R', 11);
+      if (it.k === 'os' && !FOR) text('OS: ' + (d.os || ''), it.x, yTop, 'R', 11);
       if (it.k === 'folha') headers.push({ page: p, x: it.x, y: yTop, H });
     }
   });
@@ -450,7 +506,7 @@ async function gerar(PDFLib, fontkit, assets, d) {
   const total = doc.getPageCount();
   headers.forEach((h, i) => { page = h.page; H = h.H; text(`Folha: ${i + 1} de ${total}`, h.x, h.y, 'R', 11); });
 
-  doc.setTitle(`PI ${d.numero} – OT ${d.ot}`);
+  doc.setTitle(FOR ? `PI ${d.ot} ${String(d.tipo || '').replace('_', ' ')}` : `PI ${d.numero} – OT ${d.ot}`);
   doc.setAuthor('Proenergy – App PI'); doc.setCreator('App PI Proenergy'); doc.setProducer('App PI Proenergy');
   return await doc.save();
 }

@@ -1,7 +1,7 @@
 /* App PI – Plano de Intervenção · Proenergy / Enel CE
    Lê o SGD (PDF), monta o PI no padrão validado pela Enel, numera, salva no Drive e prepara o e-mail. */
 'use strict';
-const VERSAO = 'PI-1.2.0';
+const VERSAO = 'PI-1.3.0';
 const TOKEN_PI = 'piPROE-7Qm2xVt9Lk4sWd8N';                 // igual ao do servidor (Codigo.gs)
 const TOKEN_LOGIN = 'tp8MPncpsYXsDEGTNcsDjGQ7';               // servidor da PRÉ APR (mesmo login)
 const SERVIDOR_LOGIN = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';
@@ -102,22 +102,42 @@ async function chamar(acao, extra) {
   if (!url) throw new Error('Servidor do PI não configurado: toque na engrenagem (⚙) e cole o endereço.');
   const ses = (await cfg.get('sessao')) || {};
   const r = await httpPost(url, Object.assign({ token: TOKEN_PI, acao, usuario: ses.usuario || '', sessao: ses.sessao || '',
-    aparelho: await aparelho(), modelo: modelo(), versao: VERSAO }, extra || {}));
+    aparelho: await aparelho(), modelo: modelo(), versao: VERSAO, contrato: CONTRATO }, extra || {}));
   if (r && r.sair) { await cfg.del('sessao'); mostrarLogin(r.erro || 'Entre de novo.'); throw new Error('acesso negado'); }
   if (!r || !r.ok) throw new Error((r && r.erro) || 'falha no servidor');
   return r;
 }
 let TAB = null;      // tabelas do servidor (hospitais, inspetores, equipes, pessoas, config)
+// contratos: CN = Centro Norte (PI numerado), FOR = Fortaleza (PI sem número, cada solicitante faz o seu)
+let CONTRATO = 'CN';
+const NOME_CTR = { CN: 'Centro Norte', FOR: 'Fortaleza' };
+const ehFOR = p => (p && p.contrato) === 'FOR';
+async function acertarContrato() {
+  const lst = (TAB && TAB.contratos && TAB.contratos.length) ? TAB.contratos : ['CN'];
+  const salvo = await cfg.get('contrato');
+  CONTRATO = lst.includes(salvo) ? salvo : lst[0];
+  return lst;
+}
 async function tabelas(forcar) {
   if (TAB && !forcar) return TAB;
   try { TAB = await chamar('tabelas'); await cfg.set('tabelas', TAB); }
   catch (e) { TAB = (await cfg.get('tabelas')) || { hospitais: [], inspetores: [], equipes: [], pessoas: [], config: {} }; if (/configurado/.test(e.message)) throw e; }
+  await acertarContrato();
   return TAB;
 }
 const C = k => (TAB && TAB.config && TAB.config[k]) || ({
   SUPERVISOR_LM: 'ROBERTO DA SILVA LOURENCO ; PAULO', SUPERVISOR_LV: 'SILVA DE OLIVEIRA ; FRANCINEUDO', SUPLENTE_SUPERVISOR: '',
   ELABORADOR_LM: 'PAULO ROBERTO DA SILVA LOURENÇO', ELABORADOR_LV: 'FRANCINEUDO SILVA DE OLIVEIRA',
-  EMAIL_CC: 'supervisao@grupoproenergy.com.br; supervisao2@grupoproenergy.com.br; obras3@grupoproenergy.com.br; obras14@grupoproenergy.com.br; obras1@grupoproenergy.com.br' })[k];
+  EMAIL_CC: 'supervisao@grupoproenergy.com.br; supervisao2@grupoproenergy.com.br; obras3@grupoproenergy.com.br; obras14@grupoproenergy.com.br; obras1@grupoproenergy.com.br',
+  ELABORADOR_LM_FOR: 'FRANCISCO VAGNER LIMA RODRIGUES', MATRICULA_LM_FOR: 'C82290', ELABORADOR_LV_FOR: 'JOSÉ CLEILTON MOURA DOS SANTOS', MATRICULA_LV_FOR: 'C80203',
+  EMAIL_CC_FOR: 'obras7@grupoproenergy.com.br; obras15@grupoproenergy.com.br; obras6@grupoproenergy.com.br; supervisao4@grupoproenergy.com.br; supervisao7@grupoproenergy.com.br',
+  EMAIL_CC_LV_FOR: 'linhaviva@grupoproenergy.com.br' })[k];
+// quem assina como elaborador
+function elaborador(p) {
+  const lv = ehLV(p.tipo);
+  if (ehFOR(p)) return { nome: C(lv ? 'ELABORADOR_LV_FOR' : 'ELABORADOR_LM_FOR'), matricula: C(lv ? 'MATRICULA_LV_FOR' : 'MATRICULA_LM_FOR') };
+  return { nome: C(lv ? 'ELABORADOR_LV' : 'ELABORADOR_LM') };
+}
 
 // ---------------------------------------------------------------- navegação
 let tela = '';
@@ -166,13 +186,17 @@ async function irLista() {
   const box = $('#lista'); box.innerHTML = ''; box.append(el('div', { class: 'vazio' }, 'Carregando…'));
   if (!(await servidorPI())) { box.innerHTML = ''; box.append(el('div', { class: 'aviso' }, 'Servidor do PI não configurado: toque na engrenagem (⚙) e cole o endereço do App da Web da planilha Controle PI.')); return; }
   try {
-    tabelas(true).catch(() => {});
+    const lst = await tabelas(true).then(acertarContrato).catch(() => [CONTRATO]);
     const r = await chamar('lista', { limite: 120 });
     box.innerHTML = '';
-    if (!r.itens.length) box.append(el('div', { class: 'vazio' }, 'Nenhum PI gerado ainda. O primeiro será o nº 10500.'));
+    if (lst.length > 1) box.append(el('div', { class: 'chips', style: 'margin-bottom:10px' }, lst.map(c => el('button', { class: c === CONTRATO ? 'on' : '',
+      onclick: async () => { CONTRATO = c; await cfg.set('contrato', c); irLista(); } }, 'Contrato ' + NOME_CTR[c]))));
+    else if (CONTRATO === 'FOR') box.append(el('div', { class: 'mini', style: 'margin-bottom:8px' }, 'Contrato Fortaleza'));
+    if (!r.itens.length) box.append(el('div', { class: 'vazio' }, CONTRATO === 'FOR' ? 'Nenhum PI de Fortaleza gerado ainda.' : 'Nenhum PI gerado ainda. O primeiro será o nº 10500.'));
     for (const it of r.itens) {
+      const forI = /^FOR-/.test(String(it.numero));
       box.append(el('div', { class: 'item' },
-        el('div', { class: 't' }, 'PI ' + it.numero + ' · ' + (it.tipo || '') + ' · OT ' + it.ot),
+        el('div', { class: 't' }, (forI ? 'PI' : 'PI ' + it.numero) + ' · ' + (it.tipo || '') + ' · OT ' + it.ot),
         el('div', { class: 's' }, (it.data ? 'Execução ' + it.data + ' · ' : '') + (it.municipio || '') + (it.sgd ? ' · SGD ' + it.sgd : '') + (it.inspetor ? ' · ' + it.inspetor : '')),
         el('div', { class: 's' }, el('span', { class: 'status ' + it.status }, it.status), ' ', it.gerado + ' · ' + it.usuario),
         el('div', { class: 'bts' },
@@ -220,7 +244,7 @@ let atual = null;     // { modo:'sgd'|'ot', ...campos }
 
 // ================================================================= ENTRADA: SGD + CROQUI
 function novoSGD() {
-  atual = { modo: 'sgd', uid: Date.now(), conferir: {} };
+  atual = { modo: 'sgd', uid: Date.now(), conferir: {}, contrato: CONTRATO };
   renderEntradaSGD();
 }
 function caixaArquivo(rotulo, aceita, ok, onFile, extra) {
@@ -407,7 +431,10 @@ function tipoDe(lido, plan) {
   return 'DESL_MT';
 }
 const ehLV = tipo => tipo === 'TET_MT';
+const IT_FOR = { LM: 'IT-320, IT-323, IT-0065, IT-228, IT-1367 E IT-1346.', LV: 'IT-320, IT-323, IT-0065, IT-228, IT-1367 E IT-1346.', OT: 'IT-323, IT-320, IT-065, IT-076 > ' };
+const APOIO_FOR = 'Não aplicável na execução desta atividade\nNECESSITA APOIO NO TRÂNSITO?\nREMOÇÃO/DESLOC DE REDES COMPARTILHADAS?';
 function descricaoPadrao(p) {
+  if (ehFOR(p)) return p.tipo === 'OT' ? IT_FOR.OT + (p.servico || '') : ehLV(p.tipo) ? IT_FOR.LV : IT_FOR.LM;
   const conj = p.conjunto ? '\n' + p.conjunto : '';
   if (p.tipo === 'OT') return IT.LM + ' SERVIÇOS: ' + (p.servico || '');
   if (p.tipo === 'TET_MT') return IT.LV + ' LV-SOLICITAR AUTORIZAÇÃO PARA INICIO DA ATIVIDADE PROGRAMADA AO CENTRO DE CONTROLE, LV-' + (p.servico || '') + conj;
@@ -420,6 +447,21 @@ function inspetorDe(chave, nomeSGD) {
   const k = norm(chave);
   let i = L.find(x => k && norm(x.CHAVE_PLANILHA_SGD) === k) || L.find(x => nomeSGD && norm(x.NOME_NO_SGD) && norm(x.NOME_NO_SGD) === norm(nomeSGD));
   return i ? { chave: i.CHAVE_PLANILHA_SGD, nome: i.NOME || i.CHAVE_PLANILHA_SGD, email: i.EMAIL || '' } : { chave: chave || '', nome: chave || nomeSGD || '', email: '' };
+}
+// Fortaleza: inspetor = responsável pela validação que aparece no SGD (procura por palavras do nome)
+const PALAVRAS = s => norm(s).replace(/[;,.\/]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !['DOS', 'DAS', 'DES'].includes(w));
+function inspetorFOR(nomeSGD, chavePlan) {
+  const L = (TAB && TAB.inspetores) || [];
+  const casa = q => {
+    const t = PALAVRAS(q); if (!t.length) return null;
+    const precisa = Math.min(2, t.length); let melhor = null, mn = 0;
+    for (const x of L) { const w = new Set(PALAVRAS([x.NOME, x.NOME_NO_SGD, x.CHAVE_PLANILHA_SGD].join(' '))); const n = t.filter(k => w.has(k)).length; if (n >= precisa && n > mn) { mn = n; melhor = x; } }
+    return melhor;
+  };
+  const i = casa(nomeSGD) || casa(chavePlan);
+  if (i) return { chave: i.CHAVE_PLANILHA_SGD, nome: i.NOME || i.CHAVE_PLANILHA_SGD, email: i.EMAIL || '' };
+  const nome = nomeSGD || chavePlan || '';
+  return { chave: norm(nome), nome, email: '' };
 }
 function montarDoSGD(lido, plan) {
   const p = atual, ok = (v, onde) => { if (!v) p.conferir[onde] = true; return v || ''; };
@@ -445,6 +487,7 @@ function montarDoSGD(lido, plan) {
   linhasLocal.push('ENDEREÇO: ' + p.endereco, 'MUNICÍPIO: ' + p.municipio);
   p.local = linhasLocal.join('\n'); p.conferir.local = true;
   const ps = lido.pessoal || {};
+  if (ehFOR(p)) return montarFOR(p, lido, plan, ps, ok);
   p.encarregado = ok(ps.enc1 || ps.resp, 'encarregado');
   p.encSuplente = [ps.enc2, ps.suplente].find(x => x && x !== p.encarregado) || '';
   p.supervisor = ehLV(p.tipo) ? C('SUPERVISOR_LV') : C('SUPERVISOR_LM');
@@ -453,6 +496,22 @@ function montarDoSGD(lido, plan) {
   const ins = inspetorDe(plan && plan.INSPETOR, lido.inspetorSGD); p.inspetor = ins; if (!ins.email) p.conferir.inspetor = true;
   p.descricao = descricaoPadrao(p); p.descricaoManual = false;
   p.interferente = false; p.apoio = 'NÃO SE APLICA';
+}
+
+function montarFOR(p, lido, plan, ps, ok) {
+  const alim = (plan && plan.ALIMENTADOR) || (lido.obs && lido.obs.alim) || '';
+  const inst = (lido.instalacao || []).join(' / ') || (plan && plan['ELEMENTO DE CORTE'] && plan['ELEMENTO DE CORTE'] !== '0' ? plan['ELEMENTO DE CORTE'] : '');
+  p.local = (p.tipo === 'TET_MT' ? '' : 'Instalação solicitada: ' + inst + '/ ') + 'Alimentador: ' + alim + '/ Coordenadas: ' +
+    '\n' + [p.endereco, p.municipio].filter(Boolean).join(' - ');
+  p.encarregado = ok(ps.enc1 || ps.resp, 'encarregado');
+  const outros = [ps.resp, ps.enc1, ps.enc2, ps.suplente, ps.tecnico].filter(x => x && x !== p.encarregado);
+  p.encSuplente = [...new Set(outros)].join('\n'); p.supSuplente = p.encSuplente;
+  p.supervisor = '';
+  const h = hospitalDe(p.municipio); p.hospital = { nome: h.nome, endereco: h.endereco }; if (!h.salvo) p.conferir.hospital = true;
+  const ins = inspetorFOR(lido.inspetorSGD, plan && plan.INSPETOR); p.inspetor = ins; if (!ins.email) p.conferir.inspetor = true;
+  p.preApr = p.os || '';
+  p.descricao = descricaoPadrao(p); p.descricaoManual = false;
+  p.interferente = false; p.apoio = APOIO_FOR;
 }
 
 // ================================================================= REVISÃO
@@ -467,7 +526,7 @@ function renderRevisao() {
   const descr = area('descricao', 5);
   function atualizarDescricao() { p.descricao = descricaoPadrao(p); descr.value = p.descricao; }
   const tipos = [['DESL_MT', 'DESL MT (LM)'], ['DESL_BT', 'DESL BT (LM)'], ['TET_BT', 'TET BT (LM)'], ['TET_MT', 'TET MT (Linha Viva)'], ['OT', 'OT (sem intervenção)']];
-  const selTipo = el('select', { onchange: e => { p.tipo = e.target.value; p.supervisor = ehLV(p.tipo) ? C('SUPERVISOR_LV') : C('SUPERVISOR_LM'); if (!p.descricaoManual) p.descricao = descricaoPadrao(p); renderRevisao(); } },
+  const selTipo = el('select', { onchange: e => { p.tipo = e.target.value; if (!ehFOR(p)) p.supervisor = ehLV(p.tipo) ? C('SUPERVISOR_LV') : C('SUPERVISOR_LM'); if (!p.descricaoManual) p.descricao = descricaoPadrao(p); renderRevisao(); } },
     tipos.map(([v, n]) => el('option', { value: v, selected: v === p.tipo }, n)));
   const lv = ehLV(p.tipo);
   const avisos = [];
@@ -483,7 +542,8 @@ function renderRevisao() {
       el('div', { class: 'dois' }, campo('Tipo do PI', selTipo), campo('Nº do SGD', inp('sgd'), p.modo === 'sgd' ? ['ocr', 'SGD'] : null)),
       el('div', { class: 'dois' }, campo('OT', inp('ot'), p.plan ? ['plan', 'planilha'] : null, cf('ot')), campo('OS', inp('os'))),
       el('div', { class: 'dois' }, campo('Data de validação (PI)', dataInp('dataValid')), campo('Município', inp('municipio'))),
-      p.numero ? el('p', { class: 'mini' }, 'Este PI já tem número: ' + p.numero + ' (ao gerar de novo, o PDF é substituído como correção).') : null)),
+      ehFOR(p) ? campo('Identificação PRÉ-APR (normalmente a OS)', inp('preApr')) : null,
+      p.numero && !ehFOR(p) ? el('p', { class: 'mini' }, 'Este PI já tem número: ' + p.numero + ' (ao gerar de novo, o PDF é substituído como correção).') : null)),
     el('div', { class: 'card' }, el('h2', {}, 'Atividade'), el('div', { class: 'corpo' },
       campo('Serviço (vai na descrição e na linha "SERVIÇO" do plano de execução)', area('servico', 4), ['ocr', 'conferir'], ' conferir'),
       p.modo === 'sgd' ? campo('SGDs em conjunto', inp('conjunto', { oninput: e => { p.conjunto = e.target.value.toUpperCase(); if (!p.descricaoManual) atualizarDescricao(); } })) : null,
@@ -494,16 +554,21 @@ function renderRevisao() {
       el('div', { class: 'dois' }, campo('Data início', dataInp('dataIni')), campo('Hora início', horaInp('horaIni'))),
       el('div', { class: 'dois' }, campo('Data término', dataInp('dataFim')), campo('Hora término', horaInp('horaFim'))))),
     el('div', { class: 'card' }, el('h2', {}, 'Responsáveis'), el('div', { class: 'corpo' },
-      el('div', { class: 'dois' }, campo('Responsável pela intervenção (supervisor)', inp('supervisor'), ['cfg', lv ? 'LV' : 'LM']), campo('Suplente do supervisor', inp('supSuplente'))),
-      p.modo === 'ot' ? campo('Encarregados (um por linha)', area('encarregado', 5)) :
-        el('div', { class: 'dois' }, campo('Encarregado de trabalhos', inp('encarregado'), ['ocr', 'SGD'], cf('encarregado')), campo('Suplente do encarregado', inp('encSuplente'))),
-      el('p', { class: 'mini' }, 'Elaborador que assina: ' + (lv ? C('ELABORADOR_LV') : C('ELABORADOR_LM'))))),
+      ehFOR(p) ? el('div', {},
+        el('div', { class: 'dois' }, campo('Responsável pela intervenção (supervisor)', inp('supervisor')), campo('Suplentes do supervisor (um por linha)', area('supSuplente', 4))),
+        p.modo === 'ot' ? campo('Encarregados (um por linha)', area('encarregado', 4)) :
+          el('div', { class: 'dois' }, campo('Encarregado de trabalhos', inp('encarregado'), ['ocr', 'SGD'], cf('encarregado')), campo('Suplentes do encarregado (um por linha)', area('encSuplente', 4)))) :
+      el('div', {},
+        el('div', { class: 'dois' }, campo('Responsável pela intervenção (supervisor)', inp('supervisor'), ['cfg', lv ? 'LV' : 'LM']), campo('Suplente do supervisor', inp('supSuplente'))),
+        p.modo === 'ot' ? campo('Encarregados (um por linha)', area('encarregado', 5)) :
+          el('div', { class: 'dois' }, campo('Encarregado de trabalhos', inp('encarregado'), ['ocr', 'SGD'], cf('encarregado')), campo('Suplente do encarregado', inp('encSuplente')))),
+      el('p', { class: 'mini' }, 'Elaborador que assina: ' + elaborador(p).nome + (elaborador(p).matricula ? ' (matrícula ' + elaborador(p).matricula + ')' : '')))),
     el('div', { class: 'card' }, el('h2', {}, 'Emergência'), el('div', { class: 'corpo' + cf('hospital') },
       campo('Hospital de referência', el('input', { type: 'text', value: p.hospital.nome, oninput: e => { p.hospital.nome = e.target.value.toUpperCase(); p.hospitalAlterado = true; } })),
       campo('Endereço do hospital', el('input', { type: 'text', style: 'text-transform:none', value: p.hospital.endereco, oninput: e => { p.hospital.endereco = e.target.value; p.hospitalAlterado = true; } })),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!p.salvarHospital || !hospitalDe(p.municipio).salvo, onchange: e => p.salvarHospital = e.target.checked }), 'Salvar como padrão para ' + (p.municipio || 'este município')))),
     el('div', { class: 'card' }, el('h2', {}, 'E-mail de validação'), el('div', { class: 'corpo' + cf('inspetor') },
-      el('div', { class: 'dois' }, campo('Inspetor Enel', el('input', { type: 'text', value: p.inspetor.nome, oninput: e => p.inspetor.nome = e.target.value })),
+      el('div', { class: 'dois' }, campo(ehFOR(p) ? 'Validador (responsável pela validação no SGD)' : 'Inspetor Enel', el('input', { type: 'text', value: p.inspetor.nome, oninput: e => p.inspetor.nome = e.target.value })),
         campo('E-mail do inspetor', el('input', { type: 'text', style: 'text-transform:none', value: p.inspetor.email, oninput: e => { p.inspetor.email = e.target.value.trim(); p.inspetorAlterado = true; } }))))),
     cardCroqui(renderRevisao, p.modo === 'ot'));
 
@@ -511,17 +576,18 @@ function renderRevisao() {
   if (p.sgdImgs && p.sgdImgs.length) { lado.append(el('h3', { class: 'secao-titulo' }, 'SGD ' + (p.sgd || '') + ' (para conferir)')); p.sgdImgs.forEach(s => lado.append(el('a', { href: s, target: '_blank' }, el('img', { src: s })))); }
   t.append(el('div', { class: 'revisao' }, form, lado));
   t.append(el('footer', { class: 'credito' }, 'DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO'));
-  t.append(el('div', { class: 'acoes-fixas' }, el('button', { class: 'primario', onclick: gerar }, p.numero ? 'Gerar PI ' + p.numero + ' (correção)' : 'Gerar PI e numerar')));
+  t.append(el('div', { class: 'acoes-fixas' }, el('button', { class: 'primario', onclick: gerar },
+    ehFOR(p) ? (p.numero ? 'Gerar PI de novo (correção)' : 'Gerar PI') : p.numero ? 'Gerar PI ' + p.numero + ' (correção)' : 'Gerar PI e numerar')));
 }
 
 // ================================================================= PI DE OT
 async function abrirOT(base) {
-  atual = base || { modo: 'ot', uid: Date.now(), conferir: {}, tipo: 'OT', equipes: [], dataIni: hojeBR(), dataFim: somaDias(hojeBR(), 15), horaIni: '08:00', horaFim: '17:00',
+  atual = base || { modo: 'ot', uid: Date.now(), conferir: {}, tipo: 'OT', equipes: [], contrato: CONTRATO, encarregado: '', dataIni: hojeBR(), dataFim: somaDias(hojeBR(), 15), horaIni: '08:00', horaFim: '17:00',
     servico: 'ESCAVAÇÃO, IMPLANTAÇÃO DE POSTES, LANÇAMENTO DE CONDUTORES' };
   mostrar('entrada');
   const p = atual, t = $('#telaEntrada'); t.innerHTML = '';
   let tab; try { tab = await tabelas(); } catch (e) { tab = { equipes: [] }; }
-  const equipes = (tab.equipes || []).filter(e => e.TIPO !== 'LV');
+  const equipes = ehFOR(p) ? [] : (tab.equipes || []).filter(e => e.TIPO !== 'LV');
   const st = el('div', { class: 'mini' }, p.obraInfo ? '✔ ' + p.obraInfo : '');
   const buscar = async () => {
     const ot = (p.ot || '').replace(/\D/g, ''); if (!ot) return;
@@ -538,24 +604,33 @@ async function abrirOT(base) {
     campo('Número da obra (OT)', el('input', { type: 'text', inputmode: 'numeric', value: p.ot || '', oninput: e => p.ot = e.target.value.trim(), onchange: buscar })), st,
     el('div', { class: 'dois' }, campo('Início', el('input', { type: 'date', value: brParaISO(p.dataIni), onchange: e => { p.dataIni = isoParaBR(e.target.value); } })),
       campo('Término', el('input', { type: 'date', value: brParaISO(p.dataFim), onchange: e => p.dataFim = isoParaBR(e.target.value) }))),
-    el('div', { class: 'rotulo' }, 'Equipes'),
-    el('div', { class: 'chips' }, equipes.map(eq => {
+    ehFOR(p) ? campo('Encarregados das equipes (um por linha, ex.: VAGNER LIMA RODRIGUES ; FRANCISCO)',
+      el('textarea', { rows: 4, list: 'pessoasPI', oninput: e => p.encarregado = e.target.value.toUpperCase() }, p.encarregado || '')) : el('div', { class: 'rotulo' }, 'Equipes'),
+    ehFOR(p) ? null : el('div', { class: 'chips' }, equipes.map(eq => {
       const b = el('button', { class: p.equipes.includes(eq.EQUIPE) ? 'on' : '', onclick: () => {
         const i = p.equipes.indexOf(eq.EQUIPE); if (i >= 0) p.equipes.splice(i, 1); else p.equipes.push(eq.EQUIPE); b.classList.toggle('on'); } }, eq.EQUIPE + (eq.ENCARREGADO ? '' : ' (sem nome cadastrado)'));
       return b;
     })),
     campo('Serviço', el('textarea', { rows: 2, oninput: e => p.servico = e.target.value.toUpperCase() }, p.servico)))));
+  if (ehFOR(p)) t.append(el('datalist', { id: 'pessoasPI' }, ((tab && tab.pessoas) || []).map(n => el('option', { value: n }))));
   t.append(cardCroqui(() => abrirOT(atual), true));
   t.append(el('div', { class: 'acoes-fixas' }, el('button', { class: 'primario', onclick: async () => {
     if (!p.ot) return toast('Informe a OT');
-    if (!p.equipes.length) return toast('Escolha pelo menos uma equipe');
+    if (ehFOR(p) ? !String(p.encarregado || '').trim() : !p.equipes.length) return toast(ehFOR(p) ? 'Informe pelo menos um encarregado' : 'Escolha pelo menos uma equipe');
     if (!p.obraInfo) await buscar();
-    const eqs = equipes.filter(e => p.equipes.includes(e.EQUIPE));
-    p.encarregado = eqs.map(e => e.ENCARREGADO || e.EQUIPE).join('\n'); p.encSuplente = '';
-    p.supervisor = C('SUPERVISOR_LM'); p.supSuplente = C('SUPLENTE_SUPERVISOR') || '';
-    p.dataValid = p.dataIni; p.local = (p.endereco || '') + '\n' + (p.municipio || '');
+    if (ehFOR(p)) {
+      p.encarregado = String(p.encarregado).split('\n').map(x => x.trim()).filter(Boolean).join('\n'); p.encSuplente = p.encSuplente || '';
+      p.supervisor = p.supervisor || ''; p.supSuplente = p.supSuplente || ''; p.preApr = p.preApr || p.os || ''; p.apoio = APOIO_FOR;
+      p.local = 'Alimentador: ' + ((p.plan && p.plan.ALIMENTADOR) || '') + '/ Coordenadas: \n' + [p.endereco, p.municipio].filter(Boolean).join(' - ');
+    } else {
+      const eqs = equipes.filter(e => p.equipes.includes(e.EQUIPE));
+      p.encarregado = eqs.map(e => e.ENCARREGADO || e.EQUIPE).join('\n'); p.encSuplente = '';
+      p.supervisor = C('SUPERVISOR_LM'); p.supSuplente = C('SUPLENTE_SUPERVISOR') || '';
+      p.local = (p.endereco || '') + '\n' + (p.municipio || '');
+    }
+    p.dataValid = p.dataIni;
     const h = hospitalDe(p.municipio); p.hospital = p.hospital && p.hospital.nome ? p.hospital : { nome: h.nome, endereco: h.endereco };
-    p.inspetor = p.inspetor || inspetorDe(p.plan && p.plan.INSPETOR, '');
+    p.inspetor = p.inspetor || (ehFOR(p) ? inspetorFOR('PATRICIA ALENCAR VIANA', '') : inspetorDe(p.plan && p.plan.INSPETOR, ''));
     p.descricao = descricaoPadrao(p);
     renderRevisao();
   } }, 'Montar o PI →')));
@@ -566,14 +641,22 @@ async function abrirOT(base) {
 // ================================================================= GERAR
 function faltando(p) {
   const f = [];
-  if (!p.ot) f.push('OT'); if (!p.os) f.push('OS'); if (p.tipo !== 'OT' && !p.sgd) f.push('Nº do SGD');
+  if (!p.ot) f.push('OT'); if (!p.os && !ehFOR(p)) f.push('OS'); if (p.tipo !== 'OT' && !p.sgd) f.push('Nº do SGD');
   if (!p.servico) f.push('serviço'); if (!p.dataIni) f.push('data de início'); if (!p.encarregado) f.push('encarregado');
   if (!p.hospital || !p.hospital.nome) f.push('hospital de referência');
   return f;
 }
 function dadosPDF(p, numero, agora) {
-  const lv = ehLV(p.tipo);
   const dt = `${agora.getFullYear()}.${pad(agora.getMonth() + 1)}.${pad(agora.getDate())} ${pad(agora.getHours())}:${pad(agora.getMinutes())}:${pad(agora.getSeconds())} -03'00'`;
+  if (ehFOR(p)) return {
+    regional: 'FOR', tipo: p.tipo, numero: '', nivel: p.tipo === 'DESL_BT' || p.tipo === 'TET_BT' ? 'BT' : 'MT',
+    ot: p.ot, os: p.os, dataValid: p.dataValid || p.dataIni, sgd: p.tipo === 'OT' ? '' : p.sgd,
+    descricao: p.descricao, preApr: p.preApr != null ? p.preApr : (p.os || ''), local: p.local,
+    interferente: false, dataIni: p.dataIni, horaIni: p.horaIni, dataFim: p.dataFim, horaFim: p.horaFim, apoio: p.apoio || APOIO_FOR,
+    hospital: p.hospital, supervisor: p.supervisor, supSuplente: p.supSuplente, encarregado: p.encarregado, encSuplente: p.encSuplente,
+    servico: p.servico, croqui: p.croqui ? { bytes: deB64(p.croqui.b64), tipo: p.croqui.tipo } : null,
+    assinatura: Object.assign(elaborador(p), { data: dt }),
+  };
   return {
     tipo: p.tipo, numero, nivel: p.tipo === 'DESL_BT' || p.tipo === 'TET_BT' ? 'BT' : 'MT',
     ot: p.ot, os: p.os, dataValid: p.dataValid || p.dataIni, sgd: p.sgd,
@@ -581,17 +664,23 @@ function dadosPDF(p, numero, agora) {
     interferente: false, dataIni: traco(p.dataIni), horaIni: p.horaIni, dataFim: traco(p.dataFim), horaFim: p.horaFim, apoio: p.apoio || 'NÃO SE APLICA',
     hospital: p.hospital, supervisor: p.supervisor, supSuplente: p.supSuplente, encarregado: p.encarregado, encSuplente: p.encSuplente,
     servico: p.servico, croqui: p.croqui ? { bytes: deB64(p.croqui.b64), tipo: p.croqui.tipo } : null,
-    assinatura: { nome: lv ? C('ELABORADOR_LV') : C('ELABORADOR_LM'), data: dt },
+    assinatura: { nome: elaborador(p).nome, data: dt },
   };
 }
-function nomeArquivo(numero, p) { return `PI 8411 PROE ${numero} ${p.ot}.pdf`; }
+function nomeArquivo(numero, p) {
+  if (ehFOR(p)) {
+    const [d, m, a] = String(p.dataIni || hojeBR()).split('/');
+    return p.tipo === 'OT' ? `PI OT ${p.ot} - ${d}-${m}.pdf` : `PI ${p.ot} ${p.tipo.replace('_', ' ')}_${d}${m}${a}.pdf`;
+  }
+  return `PI 8411 PROE ${numero} ${p.ot}.pdf`;
+}
 async function gerar() {
   const p = atual, f = faltando(p);
   if (f.length) return abrirModal(el('div', {}, el('h3', {}, 'Falta preencher'), el('p', {}, f.join(', ')), el('div', { class: 'bts' }, el('button', { class: 'primario', onclick: fecharModal }, 'OK'))));
   const bt = document.querySelector('#telaRevisao .acoes-fixas button'); bt.disabled = true; const txt0 = bt.textContent;
   try {
-    const info = { tipo: p.tipo.replace('_', ' '), ot: p.ot, os: p.os, sgd: p.sgd, data: p.dataIni, municipio: p.municipio, inspetor: p.inspetor.nome, elaborador: ehLV(p.tipo) ? C('ELABORADOR_LV') : C('ELABORADOR_LM') };
-    if (!p.numero) { bt.textContent = 'Reservando número…'; const rs = await chamar('reservar', { info }); p.numero = rs.numero; if (rs.reaproveitado) toast('Usando o número ' + rs.numero + ', que estava livre (PI apagado).', 4500); }
+    const info = { tipo: p.tipo.replace('_', ' '), ot: p.ot, os: p.os, sgd: p.sgd, data: p.dataIni, municipio: p.municipio, inspetor: p.inspetor.nome, elaborador: elaborador(p).nome };
+    if (!p.numero) { bt.textContent = ehFOR(p) ? 'Registrando…' : 'Reservando número…'; const rs = await chamar('reservar', { info, contrato: p.contrato || 'CN' }); p.numero = rs.numero; if (rs.reaproveitado) toast('Usando o número ' + rs.numero + ', que estava livre (PI apagado).', 4500); }
     bt.textContent = 'Gerando PDF…';
     const bytes = await PIPDF.gerar(PDFLib, fontkit, await assets(), dadosPDF(p, p.numero, new Date()));
     const nome = nomeArquivo(p.numero, p);
@@ -621,7 +710,7 @@ function renderPronto(p, nome, bytes, link) {
   mostrar('pronto');
   const t = $('#telaPronto'); t.innerHTML = '';
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-  t.append(el('div', { class: 'card' }, el('h2', {}, 'PI ' + p.numero + ' gerado'), el('div', { class: 'corpo' },
+  t.append(el('div', { class: 'card' }, el('h2', {}, ehFOR(p) ? 'PI da OT ' + p.ot + ' gerado' : 'PI ' + p.numero + ' gerado'), el('div', { class: 'corpo' },
     el('p', {}, el('b', {}, nome)), link ? el('p', { class: 'mini' }, '✔ Salvo no Drive e registrado na planilha Controle PI.') : el('p', { class: 'aviso' }, 'Não foi salvo no Drive (sem conexão). Baixe o PDF.'),
     el('div', { class: 'dois' }, el('button', { class: 'primario', onclick: () => window.open(url, '_blank') }, 'Ver PDF'), el('button', { class: 'secundario', onclick: () => baixar(nome, bytes) }, 'Baixar')),
     el('div', { class: 'dois', style: 'margin-top:10px' }, el('button', { class: 'secundario', onclick: () => renderRevisao() }, 'Corrigir este PI'),
@@ -630,6 +719,10 @@ function renderPronto(p, nome, bytes, link) {
   t.append(el('iframe', { src: url, style: 'width:100%;height:70vh;border:1px solid var(--borda);border-radius:8px;background:#fff' }));
 }
 function apagarPI(numero) {
+  if (/^FOR-/.test(String(numero))) return confirmar('Apagar este PI? O PDF vai para a lixeira do Drive. Não apague PI que já foi enviado ou validado.', async () => {
+    try { await chamar('apagar', { numero }); await DB.del('pdf', numero).catch(() => {}); if (atual && atual.numero === numero) atual = null; toast('PI apagado.'); irLista(); }
+    catch (e) { toast('Não consegui apagar: ' + e.message, 6000); }
+  });
   confirmar('Apagar o PI ' + numero + '? O PDF vai para a lixeira do Drive e o número ' + numero + ' fica livre: o próximo PI gerado vai usar esse número. Não apague PI que já foi enviado ou validado pela Enel.', async () => {
     try {
       await chamar('apagar', { numero });
@@ -714,10 +807,13 @@ async function renderEmail(dataSel) {
     (grupos[k] = grupos[k] || { email, nomes: new Set(), lst: [] }).lst.push(i); grupos[k].nomes.add(i.inspetor || '');
   }
   const [d, m] = (dataSel || '').split('/');
+  const forE = CONTRATO === 'FOR';
   for (const g of Object.values(grupos)) {
-    const lst = g.lst.sort((a, b) => a.numero - b.numero), email = g.email;
-    const assunto = `VALIDAR PI ${d}/${m}`, corpo = 'Prezado, segue PI\'S para validação.';
-    const cc = C('EMAIL_CC');
+    const lst = forE ? g.lst.sort((a, b) => String(a.ot).localeCompare(String(b.ot))) : g.lst.sort((a, b) => a.numero - b.numero), email = g.email;
+    const ots = [...new Set(lst.map(i => i.ot))];
+    const assunto = forE ? `PI ${ots.join('/ ')} - ${dataSel}` : `VALIDAR PI ${d}/${m}`;
+    const corpo = forE ? 'Bom dia! Segue PI\'s para assinatura e devolução.' : 'Prezado, segue PI\'S para validação.';
+    const cc = forE ? [C('EMAIL_CC_FOR')].concat(lst.some(i => /TET MT/.test(i.tipo)) ? [C('EMAIL_CC_LV_FOR')] : []).filter(Boolean).join('; ') : C('EMAIL_CC');
     const st = el('div', { class: 'mini' });
     const pegarPDFs = async () => {
       const out = [];
@@ -730,8 +826,8 @@ async function renderEmail(dataSel) {
         try {
           const pdfs = await pegarPDFs();
           const eml = montarEML({ para: email, cc: cc.replace(/\s*;\s*/g, '; '), assunto,
-            html: '<p>Prezado, segue PI\'S para validação.</p>', anexos: pdfs.map(x => ({ nome: x.nome, bytes: x.bytes })) });
-          baixarBlob(`VALIDAR PI ${d}-${m} ${[...g.nomes].join(' ')}.eml`.replace(/[^\w .\-À-ú]/g, ''), new Blob([eml], { type: 'message/rfc822' }));
+            html: '<p>' + corpo + '</p>', anexos: pdfs.map(x => ({ nome: x.nome, bytes: x.bytes })) });
+          baixarBlob(`${forE ? 'PI ' + ots.join(' ') + ' ' + d + '-' + m : 'VALIDAR PI ' + d + '-' + m} ${[...g.nomes].join(' ')}.eml`.replace(/[^\w .\-À-ú]/g, ''), new Blob([eml], { type: 'message/rfc822' }));
           st.textContent = '✔ E-mail baixado: abra o arquivo .eml (ele aparece nos downloads) para abrir no Outlook com os anexos.';
         } catch (x) { st.textContent = '✖ ' + x.message; } finally { b.disabled = false; }
       } }, '✉ E-mail pronto com os PDFs'),
@@ -747,7 +843,7 @@ async function renderEmail(dataSel) {
       } }, '↗ Compartilhar (celular)'));
     t.append(el('div', { class: 'grupo-email' }, el('h4', {}, [...g.nomes].join(' / ') + (email ? ' · ' + email : ' · (sem e-mail cadastrado)')),
       el('div', { class: 'mini' }, 'Assunto: ' + assunto + ' · Cc: ' + cc),
-      el('ul', {}, lst.map(i => el('li', {}, i.arquivo || ('PI ' + i.numero), ' · ', i.tipo, ' · ', i.municipio))),
+      el('ul', {}, lst.map(i => el('li', {}, i.arquivo || ('PI ' + (forE ? 'OT ' + i.ot : i.numero)), ' · ', i.tipo, ' · ', i.municipio))),
       bts, st,
       el('a', { class: 'mini', href: `mailto:${email}?cc=${encodeURIComponent(cc.replace(/\s/g, ''))}&subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}` }, 'abrir e-mail sem anexos (webmail)')));
   }
@@ -771,6 +867,7 @@ async function renderConfig() {
       st.textContent = 'Testando…';
       try { await chamar('ping'); await tabelas(true); st.textContent = '✔ Conectado.'; } catch (e) { st.textContent = '✖ ' + e.message; }
     } }, 'Salvar e testar'), st,
+    el('p', { class: 'mini' }, 'Contratos liberados: ' + ((TAB && TAB.contratos) || ['CN']).map(c => NOME_CTR[c]).join(', ') + ' · usando agora: ' + NOME_CTR[CONTRATO]),
     el('p', { class: 'mini' }, 'Versão ' + VERSAO + ' · aparelho ' + await aparelho()))));
   t.append(el('footer', { class: 'credito' }, 'DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO'));
 }
