@@ -227,6 +227,15 @@ async function ocrWorker(progresso) {
   return OCR;
 }
 let ASSETS = null;
+// assinaturas (imagens) usadas nos PIs de Fortaleza: vêm do servidor só para quem tem acesso a Fortaleza
+async function assetsPara(p) {
+  const a = await assets();
+  if (!ehFOR(p)) return a;
+  let im = await cfg.get('assinaturasFOR');
+  if (!im || !Object.keys(im).length) { try { im = (await chamar('assinaturas')).imagens || {}; if (Object.keys(im).length) await cfg.set('assinaturasFOR', im); } catch (e) { im = {}; } }
+  const sig = {}; for (const [k, v] of Object.entries(im || {})) sig[k] = deB64(v);
+  return Object.assign({}, a, { sigFOR: sig });
+}
 async function assets() {
   if (ASSETS) return ASSETS;
   const b = async f => new Uint8Array(await (await fetch(f)).arrayBuffer());
@@ -496,7 +505,13 @@ function inspetorFOR(nomeSGD, chavePlan) {
     for (const x of L) { const w = new Set(PALAVRAS([x.NOME, x.NOME_NO_SGD, x.CHAVE_PLANILHA_SGD].join(' '))); const n = t.filter(k => w.has(k)).length; if (n >= precisa && n > mn) { mn = n; melhor = x; } }
     return melhor;
   };
-  const i = casa(nomeSGD) || casa(chavePlan);
+  // vale o inspetor da Planilha SGD; o nome do SGD só entra se a planilha estiver sem inspetor
+  const kp = norm(chavePlan);
+  if (kp) {
+    const x = L.find(r => norm(r.CHAVE_PLANILHA_SGD) === kp);
+    return x ? { chave: x.CHAVE_PLANILHA_SGD, nome: x.NOME || x.CHAVE_PLANILHA_SGD, email: x.EMAIL || '' } : { chave: kp, nome: String(chavePlan).trim(), email: '' };
+  }
+  const i = casa(nomeSGD);
   if (i) return { chave: i.CHAVE_PLANILHA_SGD, nome: i.NOME || i.CHAVE_PLANILHA_SGD, email: i.EMAIL || '' };
   const nome = nomeSGD || chavePlan || '';
   const leg = String(nome).includes(';') ? nome.split(';').map(x => x.trim()).reverse().join(' ') : nome;      // "SOBRENOMES ; NOME" → "NOME SOBRENOMES"
@@ -670,7 +685,7 @@ async function abrirOT(base) {
     }
     p.dataValid = p.dataIni;
     const h = hospitalDe(p.municipio); p.hospital = p.hospital && p.hospital.nome ? p.hospital : { nome: h.nome, endereco: h.endereco };
-    p.inspetor = p.inspetor || (ehFOR(p) ? inspetorFOR('PATRICIA ALENCAR VIANA', '') : inspetorDe(p.plan && p.plan.INSPETOR, ''));
+    p.inspetor = p.inspetor || (ehFOR(p) ? inspetorFOR('', p.plan && p.plan.INSPETOR) : inspetorDe(p.plan && p.plan.INSPETOR, ''));
     p.descricao = descricaoPadrao(p);
     renderRevisao();
   } }, 'Montar o PI →')));
@@ -695,7 +710,7 @@ function dadosPDF(p, numero, agora) {
     interferente: false, dataIni: p.dataIni, horaIni: p.horaIni, dataFim: p.dataFim, horaFim: p.horaFim, apoio: p.apoio || APOIO_FOR,
     hospital: p.hospital, supervisor: p.supervisor, supSuplente: p.supSuplente, encarregado: p.encarregado, encSuplente: p.encSuplente,
     servico: p.servico, croqui: p.croqui ? { bytes: deB64(p.croqui.b64), tipo: p.croqui.tipo } : null,
-    assinatura: Object.assign(elaborador(p), { data: dt }),
+    assinatura: Object.assign(elaborador(p), { data: dt, imagem: ehLV(p.tipo) ? 'CLEILTON' : 'VAGNER' }),
   };
   return {
     tipo: p.tipo, numero, nivel: p.tipo === 'DESL_BT' || p.tipo === 'TET_BT' ? 'BT' : 'MT',
@@ -722,7 +737,7 @@ async function gerar() {
     const info = { tipo: p.tipo.replace('_', ' '), ot: p.ot, os: p.os, sgd: p.sgd, data: p.dataIni, municipio: p.municipio, inspetor: p.inspetor.nome, elaborador: elaborador(p).nome };
     if (!p.numero) { bt.textContent = ehFOR(p) ? 'Registrando…' : 'Reservando número…'; const rs = await chamar('reservar', { info, contrato: p.contrato || 'CN' }); p.numero = rs.numero; if (rs.reaproveitado) toast('Usando o número ' + rs.numero + ', que estava livre (PI apagado).', 4500); }
     bt.textContent = 'Gerando PDF…';
-    const bytes = await PIPDF.gerar(PDFLib, fontkit, await assets(), dadosPDF(p, p.numero, new Date()));
+    const bytes = await PIPDF.gerar(PDFLib, fontkit, await assetsPara(p), dadosPDF(p, p.numero, new Date()));
     const nome = nomeArquivo(p.numero, p);
     await DB.set('pdf', p.numero, { nome, bytes, ot: p.ot, data: p.dataIni, inspetor: p.inspetor, quando: Date.now() });
     bt.textContent = 'Salvando no Drive…';
@@ -798,7 +813,7 @@ async function pdfDoPI(i) {
   const p = Object.assign(r.dados, { numero: r.numero });
   if (r.croqui) p.croqui = { b64: r.croqui, tipo: r.croquiTipo };
   await tabelas();
-  const bytes = await PIPDF.gerar(PDFLib, fontkit, await assets(), dadosPDF(p, r.numero, dataDoTexto(i.gerado)));
+  const bytes = await PIPDF.gerar(PDFLib, fontkit, await assetsPara(p), dadosPDF(p, r.numero, dataDoTexto(i.gerado)));
   const item = { nome: i.arquivo || nomeArquivo(r.numero, p), bytes, ot: p.ot, data: p.dataIni, quando: Date.now() };
   await DB.set('pdf', i.numero, item);
   return item;

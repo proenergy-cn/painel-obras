@@ -452,7 +452,19 @@ async function gerar(PDFLib, fontkit, assets, d) {
       text('Atesto que todos os profissionais relacionados estão aptos', x + 4, yA + 2, 'R', 9);
       text('para os trabalhos autorizados:', x + 4, yA + 13, 'R', 9);
       const m = /(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2})/.exec((ass && ass.data) || '');
-      if (ass) {
+      const sigBytes = ass && ass.imagem && assets.sigFOR && assets.sigFOR[ass.imagem];
+      if (sigBytes) {      // assinatura própria de Fortaleza (imagem), como nos PIs deles
+        const img = await doc.embedJpg(sigBytes);
+        if (ass.imagem === 'CLEILTON') {      // carimbo com nome e matrícula já na imagem
+          const iw = Math.min(196, w - 8), ih = iw * img.height / img.width;
+          page.drawImage(img, { x: x + 4, y: H - (yA + 38) - ih, width: iw, height: ih });
+        } else {
+          const iw = 132.6, ih = iw * img.height / img.width;
+          page.drawImage(img, { x: x + 4, y: H - (yA + 24) - ih, width: iw, height: ih });
+          text(ass.nome, x + 4, yA + 60, 'R', 9);
+          text('MATRICULA: ' + (ass.matricula || ''), x + 4, yA + 71, 'R', 9);
+        }
+      } else if (ass) {
         const lw2 = 70, lh2 = lw2 * logoSig.height / logoSig.width, ys = yA + 26;
         page.drawImage(logoSig, { x: x + 4, y: H - ys - 30 / 2 - lh2 / 2, width: lw2, height: lh2, opacity: 0.85 });
         const tx = x + 4 + lw2 + 5, larg = x + w - tx - 3;
