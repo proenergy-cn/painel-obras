@@ -8,6 +8,8 @@
  * - Depois do login certo devolve a chave que abre o painel criptografado.
  * - Ação chave_app (06/12/2026): entrega a chave da base do Localiza Obras (dados.enc/linhas.enc no GitHub)
  *   para quem tem ATIVO = SIM, conferindo a senha ou o aparelho já usado no app. Ver chaveApp_ abaixo.
+ * - Ação acessos (10/12/2026, v1.2): entrega ao PAINEL DE ACESSOS (acessos.html) os registros de uso dos apps e
+ *   painéis dos últimos dias. Só responde para os usuários da lista ADMINS (o Maurício), e o Maurício fica fora da contagem.
  * - A cada 10 minutos copia a base do fechamento (fechamento_base.enc do GitHub) para a aba BASE
  *   da planilha CONTROLE FECHAMENTO DE OBRAS (no lugar do antigo IMPORTDATA).
  *
@@ -19,7 +21,7 @@ const URL_BASE_FECHAMENTO = 'https://raw.githubusercontent.com/proenergy-cn/pain
 const CHAVE = '__CHAVE__';
 const HORAS_SESSAO = 3;         // depois disso o navegador pede a senha de novo (01/12/2026: 3 horas)
 const MAX_ERROS = 5;            // senhas erradas seguidas -> bloqueio de 15 minutos
-const VERSAO = 'painel-1.1';
+const VERSAO = 'painel-1.2';
 const FUSO = 'America/Fortaleza';
 
 // ------------------------------------------------------------------ App da Web
@@ -34,6 +36,7 @@ function doPost(e) {
     if (c.acao === 'login') r = login_(c);
     else if (c.acao === 'chave') r = chave_(c);
     else if (c.acao === 'chave_app') r = chaveApp_(c);
+    else if (c.acao === 'acessos') r = acessos_(c);
     else r = { ok: false, msg: 'Pedido desconhecido.' };
   } catch (err) {
     r = { ok: false, msg: 'Erro no servidor de acesso: ' + err.message };
@@ -125,6 +128,89 @@ function aparelhoConhecido_(u, usr, ap) {
     return true;
   }
   return false;
+}
+
+// ------------------------------------------------------------------ painel de acessos (10/12/2026)
+// Junta os registros dos 5 sistemas (painel geral, fechamento, Localiza, PRÉ APR e PI) para o acessos.html.
+// Só os usuários de ADMINS recebem os dados. Quem casa com FORA_DA_CONTAGEM não entra na lista.
+const ADMINS = ['mauricio.castro', 'mauricio.castrotbt'];
+const FORA_DA_CONTAGEM = /^mauricio[ .]castro/i;
+const PLANILHA_PRE_APR = '1fwRpybVSKzjmxkoAuCwfYxNLKuJieGIX6kdyA8G6MAE';   // Controle PRÉ APR (aba ACESSOS: PRÉ APR e logins do PI)
+const PLANILHA_PI      = '1-uQgDs6hcxTy8q59IOpJnCddB5IJ2oQNtclKipJ5Fz4';   // Controle PI (aba REGISTRO: PIs gerados)
+
+function acessos_(c) {
+  const t = confereToken_(String(c.token || ''));
+  if (!t) return { ok: false, msg: 'Seu acesso venceu. Toque em Sair e entre de novo.' };
+  if (ADMINS.indexOf(t.u) < 0) return { ok: false, msg: 'Este painel é só do administrador.' };
+  const dias = Math.min(90, Math.max(1, Number(c.dias) || 60));
+  const desde = Utilities.formatDate(new Date(Date.now() - (dias - 1) * 864e5), FUSO, 'yyyy-MM-dd');
+  const ss = SpreadsheetApp.openById(PLANILHA_USUARIOS);
+
+  // pessoas cadastradas (nome e função) e nome de cada usuário
+  const vu = ss.getSheetByName('USUARIOS').getDataRange().getValues();
+  const cab = vu[0].map(function (h) { return String(h).trim().toUpperCase(); });
+  const iU = cab.indexOf('USUARIO'), iN = cab.indexOf('NOME'), iF = cab.indexOf('FUNCAO'), iA = cab.indexOf('ATIVO');
+  const nomeDe = {}, usuarioDe = {}, pessoas = [], vistos = {};
+  for (let i = 1; i < vu.length; i++) {
+    const u = String(vu[i][iU]).trim().toLowerCase(), n = String(vu[i][iN]).trim();
+    if (!u) continue;
+    nomeDe[u] = n || u;
+    if (n && !usuarioDe[n]) usuarioDe[n] = u;
+    if (FORA_DA_CONTAGEM.test(u) || !n || vistos[n] || String(vu[i][iA]).trim().toUpperCase() !== 'SIM') continue;
+    vistos[n] = 1; pessoas.push([n, String(iF >= 0 ? vu[i][iF] : '')]);
+  }
+
+  const ev = [];
+  function add(quando, app, u, nome, evento, det) {
+    if (!quando || quando.slice(0, 10) < desde) return;
+    u = String(u || '').trim().toLowerCase(); nome = String(nome || '').trim();
+    if (FORA_DA_CONTAGEM.test(u) || /^mauricio castro/i.test(nome)) return;
+    ev.push([quando, app, nomeDe[u] || nome || u, String(evento || ''), String(det || '').slice(0, 120)]);
+  }
+  function quando(x) {
+    if (x instanceof Date) return Utilities.formatDate(x, FUSO, 'yyyy-MM-dd HH:mm:ss');
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(String(x || '').trim());
+    if (!m) return '';
+    const p = function (v) { return ('0' + (v || 0)).slice(-2); };
+    return m[3] + '-' + p(m[2]) + '-' + p(m[1]) + ' ' + p(m[4]) + ':' + p(m[5]) + ':' + p(m[6]);
+  }
+  function log(sh, fn) {   // DATA, USUARIO, NOME, EVENTO, DETALHE, APARELHO, MODELO, VERSAO APP
+    const n = sh ? sh.getLastRow() : 0;
+    if (n < 2) return;
+    sh.getRange(2, 1, n - 1, 8).getValues().forEach(fn);
+  }
+
+  // 1) Localiza e painéis (aba ACESSOS desta planilha)
+  log(ss.getSheetByName('ACESSOS'), function (r) {
+    const v = String(r[7]), e = String(r[3]), d = String(r[4]);
+    let app = 'Localiza';
+    if (/^painel/i.test(v)) {
+      if (/^localiza/i.test(e)) app = 'Localiza';
+      else if (/^acessos/i.test(d)) return;          // o próprio painel de acessos não conta
+      else app = /^fechamento/i.test(d) ? 'Fechamento' : 'Painel geral';
+    }
+    add(quando(r[0]), app, r[1], r[2], e, d);
+  });
+  // 2) PRÉ APR e logins do App PI (aba ACESSOS da planilha Controle PRÉ APR)
+  log(SpreadsheetApp.openById(PLANILHA_PRE_APR).getSheetByName('ACESSOS'), function (r) {
+    add(quando(r[0]), /^PI-/i.test(String(r[7])) ? 'PI' : 'PRÉ APR', r[1], r[2], r[3], r[4]);
+  });
+  // 3) PIs gerados (aba REGISTRO da planilha Controle PI)
+  const sp = SpreadsheetApp.openById(PLANILHA_PI).getSheetByName('REGISTRO');
+  if (sp && sp.getLastRow() > 1) {
+    const vp = sp.getRange(1, 1, sp.getLastRow(), 14).getValues();
+    const cp = vp[0].map(function (h) { return String(h).trim().toUpperCase(); });
+    const j = function (k) { return cp.indexOf(k); };
+    for (let i = 1; i < vp.length; i++) {
+      const r = vp[i], nome = String(r[j('USUARIO')]).trim();
+      if (!nome) continue;
+      add(quando(r[j('GERADO_EM')]), 'PI', usuarioDe[nome] || nome, nome,
+          String(r[j('STATUS')]).trim().toUpperCase() === 'CORRIGIDO' ? 'gerou PI (corrigido)' : 'gerou PI',
+          'PI ' + r[j('NUMERO')] + ' · OT ' + r[j('OT')] + ' · ' + r[j('TIPO')]);
+    }
+  }
+  ev.sort(function (a, b) { return a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0; });
+  return { ok: true, gerado: Utilities.formatDate(new Date(), FUSO, 'yyyy-MM-dd HH:mm:ss'), dias: dias, pessoas: pessoas, ev: ev };
 }
 
 // ------------------------------------------------------------------ planilha de usuários

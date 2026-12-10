@@ -6,7 +6,7 @@ O workflow `.github/workflows/publicar.yml` publica o site sem esta pasta e sem 
 |---|---|
 | `verificar_publicacao.py` | Trava de segurança. Roda sozinha no GitHub a cada envio: se um painel sair sem login, ou se uma base aberta (`.csv`, `.xlsx`, `dados.js`, `linhas.bin`) ou uma chave for enviada, o site **não** é atualizado e o GitHub avisa por e-mail. |
 | `cifrar_localiza.py` | Criptografa a base do Localiza Obras (`dados.js` + `linhas.bin` → `dados.enc` + `linhas.enc`). A chave sai do `acesso_painel.json` do pacote nuvem. |
-| `Login_Paineis.gs.modelo` | Código do Apps Script "Login Painéis Proenergy" v1.1 (com `__CHAVE__` no lugar da chave). A versão pronta para colar, com a chave, está no Drive em *03 NUVEM*. |
+| `Login_Paineis.gs.modelo` | Código do Apps Script "Login Painéis Proenergy" v1.2 (v1.2, 10/12/2026: ação `acessos` do painel de acessos) (com `__CHAVE__` no lugar da chave). A versão pronta para colar, com a chave, está no Drive em *03 NUVEM*. |
 | `icones_paineis.py` | Na publicação, troca o ícone dos painéis (geral.html e fechamento.html), que vêm do modelo de login apontando para o ícone do Localiza, pelos ícones próprios em `icones/geral/` e `icones/fechamento/`. |
 | `limpar_historico.sh` | Apaga o histórico antigo do GitHub, onde ainda há versões abertas dos painéis. Rodar uma vez só. |
 
@@ -62,3 +62,13 @@ Localiza, PRÉ APR e App PI anotam os erros que acontecem no celular (no máximo
 Todos na mesma família do Localiza (disco azul, peça branca com o emblema Proenergy, traços cinza/azul em volta, sem fundo quadrado):
 Localiza = globo com pino; PRÉ APR = escudo com selo verde; PI = documento com caneta; Painel geral = velocímetro; Fechamento = moeda com seta subindo.
 Gerados por `icones_familia.py` (guardado com o código-fonte dos apps, pasta CHAVES DOS APKs no Drive).
+
+## Painel de acessos (acessos.html, 10/12/2026)
+
+`acessos.html` mostra quem usa os 5 sistemas (painel geral, fechamento, Localiza, PRÉ APR e App PI), quando e o que faz.
+A página vai criptografada como os outros painéis (mesmo login), mas não leva dados: depois do login ela pede os
+registros ao Apps Script "Login Painéis Proenergy" (ação `acessos`, v1.2), que só responde para os usuários da lista
+`ADMINS` e deixa o Maurício fora da contagem. Fontes: aba ACESSOS da planilha de usuários (Localiza e painéis), aba
+ACESSOS da Controle PRÉ APR (PRÉ APR e logins do PI) e aba REGISTRO da Controle PI (PIs gerados).
+O modelo e o gerador ficam no pacote da nuvem (`scripts/acessos/`). Só precisa gerar de novo se o modelo mudar ou a chave
+dos painéis for trocada: `python3 -I scripts/acessos/gerar_acessos.py aberta.html acessos.html`.

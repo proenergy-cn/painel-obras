@@ -13,7 +13,7 @@ NUNCA = {"localiza/dados.js": "base do Localiza ABERTA (publique só o dados.enc
          "localiza/linhas.bin": "linhas do Localiza ABERTAS (publique só o linhas.enc: ferramentas/cifrar_localiza.py)",
          "fechamento_base.csv": "base do fechamento ABERTA (publique só o fechamento_base.enc)",
          "acesso_painel.json": "arquivo com a CHAVE dos painéis"}
-PAINEIS = ("geral.html", "fechamento.html")
+PAINEIS = ("geral.html", "fechamento.html", "acessos.html")
 REDIRECIONA = ("index.html", "fortaleza.html")
 CHAVE = re.compile(rb'"chave"\s*:\s*"[A-Za-z0-9+/]{43}="')
 
