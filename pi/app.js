@@ -230,7 +230,7 @@ async function ocrWorker(progresso) {
   await OCR.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
   return OCR;
 }
-let ASSETS = null;
+let ASSETS = null, MODELOS_FOR = null;
 // assinaturas (imagens) usadas nos PIs de Fortaleza: vêm do servidor só para quem tem acesso a Fortaleza
 async function assetsPara(p) {
   const a = await assets();
@@ -238,11 +238,13 @@ async function assetsPara(p) {
   let im = await cfg.get('assinaturasFOR');
   if (!im || !Object.keys(im).length) { try { im = (await chamar('assinaturas')).imagens || {}; if (Object.keys(im).length) await cfg.set('assinaturasFOR', im); } catch (e) { im = {}; } }
   const sig = {}; for (const [k, v] of Object.entries(im || {})) sig[k] = deB64(v);
-  if (!a.docxLM) {
-    const b = async f => new Uint8Array(await (await fetch(f)).arrayBuffer());
-    a.docxLM = await b('tpl/modelo_FOR_LM.docx'); a.docxLV = await b('tpl/modelo_FOR_LV.docx');
+  // modelos Word de Fortaleza: vêm do servidor (uma vez por abertura do app; guarda cópia para usar sem internet)
+  if (!MODELOS_FOR) {
+    try { const r = await chamar('modelos'); if (r.modelos && r.modelos.LM) { MODELOS_FOR = r.modelos; await cfg.set('modelosFOR', r.modelos); } } catch (e) {}
+    if (!MODELOS_FOR) MODELOS_FOR = await cfg.get('modelosFOR');
+    if (!MODELOS_FOR || !MODELOS_FOR.LM) { MODELOS_FOR = null; throw new Error('não consegui baixar o modelo Word do PI (sem conexão com o servidor?)'); }
   }
-  return Object.assign({}, a, { sigFOR: sig });
+  return Object.assign({}, a, { sigFOR: sig, docxLM: deB64(MODELOS_FOR.LM.b64), docxLV: deB64(MODELOS_FOR.LV.b64) });
 }
 // PI de Fortaleza em Word (é assim que vai para o validador; ele devolve em PDF)
 const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
