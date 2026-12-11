@@ -146,3 +146,7 @@ canvas.desenho{width:100%;height:200px;border:1.5px solid var(--borda);border-ra
 .status{font-size:12px;font-weight:700;border-radius:10px;padding:2px 8px}
 .status.GERADO{background:#e3f4e8;color:var(--ok)}.status.CORRIGIDO{background:#e4edf6;color:var(--azul)}.status.RESERVADO{background:#fff3d6;color:#8a5a00}
 .item .bts button.perigo,button.perigo{color:#b3261e;border-color:#e3b3ae;background:#fff}
+
+/* botões de novo PI: 2 ou 3 lado a lado */
+.botoes-novo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.botoes-novo .grande{margin:6px 0 10px}

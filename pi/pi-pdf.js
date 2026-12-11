@@ -52,6 +52,20 @@ const A = {
     CK + 'FOI VERIFICADO SE OS EQUIPAMENTOS ESTÃO AMARRADOS PARA O SEU DESLOCAMENTO', CK + 'VERIFICADA A RETIRADA DOS CALÇOS E CEPOS',
     CK + 'VERIFICAR SE A CÂMERA ESTA POSICIONADA PARA REGISTRAR O DESLOCAMENTO',
     CK + 'VERIFICAR SE TODOS OS MEMBROS ESTÃO UTILIZANDO CINTOS DE SEGURANÇA'],
+  // PI para escavação (só locação e escavação, sem intervenção na rede)
+  conferenciaEsc: ['CONFERÊNCIA DOS DOCUMENTOS, PRE-APR, OT E PROJETO DA OBRA'],
+  checklistEsc: ['CHECK LIST DOS EPI, EPC, FERRAMENTAS E EQUIPAMENTOS DE ESCAVAÇÃO (PERFURATRIZ / CAVADEIRA)'],
+  sinalizacaoEsc: ['SINALIZAÇÃO DA ÁREA DE TRABALHO', CK + 'ÁREA SINALIZADA E ISOLADA (CONES, FITA ZEBRADA) DE ACORDO COM A VELOCIDADE DA VIA',
+    CK + 'PASSAGEM SEGURA PARA PEDESTRES E VEÍCULOS', CK + 'DEFINIDAS AS ROTAS DE FUGA E PONTO DE ENCONTRO'],
+  locacao: ['LOCAÇÃO DOS POSTES', CK + 'LOCAÇÃO CONFERIDA COM O PROJETO (PIQUETE / MARCAÇÃO NO SOLO)',
+    CK + 'VERIFICADAS INTERFERÊNCIAS NO SOLO (ÁGUA, ESGOTO, GÁS, TELEFONIA, CABOS SUBTERRÂNEOS)',
+    CK + 'MANTIDA DISTÂNCIA SEGURA DA REDE ELÉTRICA EXISTENTE (SEM CONTATO COM A REDE)'],
+  escavacao: ['ESCAVAÇÃO', CK + 'POSICIONAMENTO DA PERFURATRIZ / EQUIPAMENTO EM SOLO FIRME E ESTABILIZADO',
+    CK + 'EQUIPAMENTO E LANÇA FORA DA PROJEÇÃO DA REDE ELÉTRICA',
+    CK + 'COLABORADORES POSICIONADOS FORA DO RAIO DE ALCANCE DO EQUIPAMENTO',
+    CK + 'EPI EM USO (CAPACETE, ÓCULOS, LUVAS, BOTINA E PROTETOR AURICULAR)',
+    CK + 'ESCAVAÇÃO MANUAL COM CAVADEIRA / ALAVANCA EM POSTURA ADEQUADA',
+    CK + 'CAVA SINALIZADA E PROTEGIDA (TAMPADA) PARA EVITAR QUEDA DE PESSOAS E ANIMAIS'],
   // Linha Viva
   cesto: ['CESTO AÉREO', CK2 + 'SINALIZAÇÃO (ÁREA DE TRABALHO DEFINIDA)', CK2 + 'POSICIONAMENTO DO VEÍCULO (PROXIMIDADE DA ESTRUTURA)',
     CK2 + 'ESTABILIZAÇÃO DO VEÍCULO (SOLO, CALÇO DE RODA, CALÇO DE PATOLA)',
@@ -84,6 +98,11 @@ function atividades(d) {
       V('N.A.', A.estacionamento), V('N.A.', A.local), V('N.A.', A.apr), V('N.A.', A.cesto), V('N.A.', A.movCargaLV),
       V('N.A.', A.cargaSuspLV), V('EM TENSÃO', A.linhaViva), V('EM TENSÃO', S),
       V('EM TENSÃO', ['AO TÉRMINO DO SERVIÇO, ENTREGAR O BLOQUEIO AO CO']), V('N.A.', A.recolher), V('N.A.', A.retorno)];
+  }
+  if (d.tipo === 'ESC') {
+    return [L('N/A', A.despacho), L('N/A', A.conferenciaEsc), L('N/A', A.checklistEsc), L('N/A', A.saida), L('N/A', A.estacionamento),
+      L('N/A', A.sinalizacaoEsc), L('N/A', A.cameras), L('N/A', A.apr), L('N/A', A.locacao), L('N/A', A.escavacao), L('N/A', S),
+      L('N/A', A.recolher), L('N/A', A.camGuardar), L('N/A', A.retorno)];
   }
   if (d.tipo === 'TET_BT') {
     return [L('N.A.', A.despacho), L('N.A.', A.conferencia), L('N.A.', A.material), L('N.A.', A.checklist), L('N.A.', A.saida),
@@ -330,7 +349,7 @@ async function gerar(PDFLib, fontkit, assets, d) {
   }
   full([T('Identificação PRÉ-APR:', 'B', 10), T(' ' + (d.preApr || ''), 'R', 11)]);
   navy('N°. Documento de Autorização Enel Grids Brasil (Emergencial AT)');
-  full([T('N°. Autorização:', 'B', 10), T(d.tipo === 'OT' || FOR ? '' : ' ' + d.sgd, 'B', 10)]);
+  full([T('N°. Autorização:', 'B', 10), T(d.tipo === 'OT' || d.tipo === 'ESC' || FOR ? '' : ' ' + d.sgd, 'B', 10)]);
   navy('Local de execução dos trabalhos:');
   const nivCols = [X0, 291.0, 386.4, 437.6, 497.0, X1];
   function linhaNivel(primeira) {
