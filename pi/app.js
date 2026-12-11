@@ -625,15 +625,10 @@ function renderRevisao() {
     el('div', { class: 'card' }, el('h2', {}, 'Datas'), el('div', { class: 'corpo' },
       el('div', { class: 'dois' }, campo('Data início', dataInp('dataIni')), campo('Hora início', horaInp('horaIni'))),
       el('div', { class: 'dois' }, campo('Data término', dataInp('dataFim')), campo('Hora término', horaInp('horaFim'))))),
-    el('div', { class: 'card' }, el('h2', {}, 'Responsáveis'), el('div', { class: 'corpo' },
-      ehFOR(p) ? el('div', {},
-        el('div', { class: 'dois' }, campo('Responsável pela intervenção (supervisor)', inp('supervisor')), campo('Suplentes do supervisor (um por linha)', area('supSuplente', 4))),
-        p.modo === 'ot' ? campo('Encarregados (um por linha)', area('encarregado', 4)) :
-          el('div', { class: 'dois' }, campo('Encarregado de trabalhos', inp('encarregado'), ['ocr', 'SGD'], cf('encarregado')), campo('Suplentes do encarregado (um por linha)', area('encSuplente', 4)))) :
-      el('div', {},
+    el('div', { class: 'card' }, el('h2', {}, 'Responsáveis e equipes'), el('div', { class: 'corpo' },
+      ehFOR(p) ? el('div', { class: 'dois' }, campo('Responsável pela intervenção (supervisor)', inp('supervisor')), campo('Suplentes do supervisor (um por linha)', area('supSuplente', 3))) :
         el('div', { class: 'dois' }, campo('Responsável pela intervenção (supervisor)', inp('supervisor'), ['cfg', lv ? 'LV' : 'LM']), campo('Suplente do supervisor', inp('supSuplente'))),
-        p.modo === 'ot' ? campo('Encarregados (um por linha)', area('encarregado', 5)) :
-          el('div', { class: 'dois' }, campo('Encarregado de trabalhos', inp('encarregado'), ['ocr', 'SGD'], cf('encarregado')), campo('Suplente do encarregado', inp('encSuplente')))),
+      editorEquipes(p, cf('encarregado')),
       el('p', { class: 'mini' }, 'Elaborador que assina: ' + elaborador(p).nome + (elaborador(p).matricula ? ' (matrícula ' + elaborador(p).matricula + ')' : '')))),
     el('div', { class: 'card' }, el('h2', {}, 'Emergência'), el('div', { class: 'corpo' + cf('hospital') },
       campo('Hospital de referência', el('input', { type: 'text', value: p.hospital.nome, oninput: e => { p.hospital.nome = e.target.value.toUpperCase(); p.hospitalAlterado = true; } })),
@@ -650,6 +645,51 @@ function renderRevisao() {
   t.append(el('footer', { class: 'credito' }, 'DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO'));
   t.append(el('div', { class: 'acoes-fixas' }, el('button', { class: 'primario', onclick: gerar },
     ehFOR(p) ? (p.numero ? 'Gerar PI de novo (correção)' : 'Gerar PI') : p.numero ? 'Gerar PI ' + p.numero + ' (correção)' : 'Gerar PI e numerar')));
+}
+
+// equipes do PI: uma linha por equipe (encarregado), com botão para acrescentar e tirar.
+// Vale na montagem e na correção. Os nomes vão um por linha no campo "Encarregado de Trabalhos" do PI.
+function editorEquipes(p, classeExtra) {
+  const linhas = k => String(p[k] || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const lst = linhas('encarregado');
+  if (!lst.length) lst.push('');
+  const catalogo = ehFOR(p) ? [] : ((TAB && TAB.equipes) || []).filter(e => e.ENCARREGADO && (e.TIPO === 'LV') === ehLV(p.tipo));
+  const pessoas = [...new Set([].concat(catalogo.map(e => e.ENCARREGADO), (TAB && TAB.pessoas) || []))];
+  const box = el('div', { class: 'campo' + (classeExtra || '') });
+  const supl = el('textarea', { rows: 3, oninput: e => p.encSuplente = e.target.value.toUpperCase() }, p.encSuplente || '');
+  const gravar = () => { p.encarregado = lst.map(x => x.trim().toUpperCase()).filter(Boolean).join('\n'); };
+  const lista = el('div', {});
+  const desenhar = () => {
+    lista.innerHTML = '';
+    lst.forEach((nome, i) => {
+      const entrada = el('input', { type: 'text', list: 'pessoasEq', value: nome, placeholder: 'SOBRENOMES ; NOME do encarregado',
+        oninput: e => { lst[i] = e.target.value.toUpperCase(); gravar(); } });
+      lista.append(el('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:6px' },
+        el('b', { style: 'min-width:70px;font-size:13px' }, 'Equipe ' + (i + 1)), el('div', { style: 'flex:1' }, entrada),
+        el('button', { class: 'secundario perigo', title: 'Tirar esta equipe', style: 'padding:8px 12px',
+          onclick: () => { lst.splice(i, 1); if (!lst.length) lst.push(''); gravar(); desenhar(); } }, '✕')));
+    });
+  };
+  const juntarSuplente = nome => {
+    if (!nome) return;
+    const s = linhas('encSuplente'); if (!s.includes(nome)) { s.push(nome); p.encSuplente = s.join('\n'); supl.value = p.encSuplente; }
+  };
+  const adicionar = (nome, suplente) => {
+    nome = String(nome || '').toUpperCase();
+    if (nome && lst.includes(nome)) return toast('Essa equipe já está no PI');
+    const vazio = lst.indexOf(''); if (vazio >= 0 && nome) lst[vazio] = nome; else lst.push(nome);
+    juntarSuplente(String(suplente || '').toUpperCase()); gravar(); desenhar();
+    if (!nome) { const ins = lista.querySelectorAll('input'); ins[ins.length - 1].focus(); }
+  };
+  desenhar();
+  box.append(el('label', {}, 'Equipes (encarregados de trabalhos)', p.modo === 'sgd' ? el('span', { class: 'etiqueta ocr' }, 'SGD') : null),
+    lista,
+    el('button', { class: 'secundario', onclick: () => adicionar('') }, '＋ Adicionar equipe'),
+    catalogo.length ? el('div', { style: 'margin-top:10px' }, el('div', { class: 'mini', style: 'margin-bottom:6px' }, 'Toque para acrescentar uma equipe cadastrada:'),
+      el('div', { class: 'chips' }, catalogo.map(e => el('button', { onclick: () => adicionar(e.ENCARREGADO, e.SUPLENTE) }, e.EQUIPE)))) : null,
+    el('datalist', { id: 'pessoasEq' }, pessoas.map(n => el('option', { value: n }))),
+    el('div', { style: 'margin-top:12px' }, campo('Suplentes do encarregado (um por linha)', supl)));
+  return box;
 }
 
 // ================================================================= PI DE OT
@@ -772,7 +812,7 @@ async function gerar() {
       chamar('hospital', { municipio: p.municipio, hospital: p.hospital.nome, endereco: p.hospital.endereco }).then(() => tabelas(true)).catch(() => {});
     if (p.inspetor.email && (p.inspetorAlterado || p.conferir.inspetor) && p.inspetor.chave)
       chamar('inspetor', { chave: p.inspetor.chave, nome: p.inspetor.nome, email: p.inspetor.email, nomeSGD: p.lido && p.lido.inspetorSGD }).then(() => tabelas(true)).catch(() => {});
-    chamar('pessoas', { nomes: [p.encarregado, p.encSuplente].concat(String(p.encarregado || '').split('\n')) }).catch(() => {});
+    chamar('pessoas', { nomes: [].concat(String(p.encarregado || '').split('\n'), String(p.encSuplente || '').split('\n')) }).catch(() => {});
     renderPronto(p, nome, bytes, link, docx);
   } catch (e) { toast('Erro: ' + e.message, 6000); console.error(e); }
   finally { bt.disabled = false; bt.textContent = txt0; }
