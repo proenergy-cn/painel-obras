@@ -1,0 +1,92 @@
+# Verifica e publica o site (GitHub Pages).
+# 1) verificar: a trava de segurança (ferramentas/verificar_publicacao.py). Se algo protegido estiver aberto,
+#    o site NÃO é atualizado: continua no ar a última versão boa e o GitHub manda e-mail avisando.
+# 2) publicar: só roda se a verificação passou. Publica o site sem as pastas internas (ferramentas, testes).
+# 3) testes: abre os apps num navegador com servidores simulados. Uma falha aqui avisa por e-mail, mas NÃO
+#    segura a publicação (para a atualização diária dos painéis nunca ficar parada por causa de um teste).
+# Pré-requisito (uma vez): Settings > Pages > Build and deployment > Source = "GitHub Actions".
+name: Verificar e publicar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As peças do GitHub (checkout, pages...) passam a rodar no Node 24 agora, antes do GitHub desligar o Node 20.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trava de segurança
+        run: python3 -I ferramentas/verificar_publicacao.py .
+
+  publicar:
+    needs: verificar
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar o site
+        run: |
+          mkdir _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'ferramentas' --exclude 'testes' --exclude '_site' ./ _site/
+          touch _site/.nojekyll
+      - name: Ícone próprio de cada painel (geral e fechamento)
+        run: python3 -I ferramentas/icones_paineis.py _site
+      - name: Carimbar a versão dos apps (só muda quando o app muda)
+        run: python3 -I ferramentas/carimbar_versoes.py _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # O GitHub às vezes recusa a publicação com "Deployment failed, try again later".
+      # Então tenta de novo sozinho (até 3 vezes, esperando entre elas) antes de dar erro.
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        run: sleep 180
+      - id: deploy3
+        if: steps.deploy.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+  testes:
+    needs: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar navegador de teste
+        run: |
+          python3 -m pip install --quiet pypdf
+          npm install --no-save --no-package-lock playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: Testar os apps
+        run: node testes/smoke.js
