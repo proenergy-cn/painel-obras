@@ -266,6 +266,16 @@ function dia_(v) {
   return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : '';
 }
 
+// trafo do serviço: potência do trafo lançado no material ou, sem ele, do que o serviço diz que trocou ('' = serviço sem trafo). Trafo é a prioridade máxima
+function kvaTrafo_(nome) {
+  const t = String(nome || '').toUpperCase(), k = /(\d+(?:[.,]\d+)?) ?KVA/.exec(t) || /\b(?:TT|FF|FT) ?(\d+)/.exec(t);
+  return k ? k[1] + ' kVA' : /\bMRT\b/.test(t) ? '10 kVA' : 'sem potência';
+}
+function ehTrafo_(nome) { return /^(TRAFO|TRANSF)/i.test(nome) && !/TRAFO,? ?CORR|,DANIF,/i.test(nome); }
+function trafoServ_(desc) {
+  const t = String(desc || '').toUpperCase();
+  return /\(111\d{3}\)/.test(t) || /(?:SU[BS][A-ZÇÃ]*|REINST[A-Z]*|INSTAL[A-Z]*|TROCA[A-Z]*) +(?:(?:DE|DO|O) +)?(?:POSTE +E +)?(?:TRAFO|TRANSFORMADOR)/.test(t) ? kvaTrafo_(t) : '';
+}
 // preço de referência de trafo ou poste pelo nome/descrição, para código que não está na aba PREÇOS MATERIAIS (só trafos e postes contam; miudezas não)
 function estTP_(nome) {
   const t = String(nome || '').toUpperCase(), faixa = function (v, f) { return (f.find(function (x) { return v <= x[0]; }) || f[f.length - 1])[1]; };
@@ -293,16 +303,17 @@ function atualizarBaseManutencao() {
   const ss = SpreadsheetApp.openById(PLANILHA_EMERGENCIAL), pastas = {};
   linhas_(ss, 'JÁ APONTADOS (PASTAS)', 2, 0).forEach(function (r) { pastas[cod_(r[0])] = 1; if (cod_(r[1])) pastas[cod_(r[1])] = 1; });
   // valor agregado de cada OT = só trafos e postes do material lançado x preço de referência; sem eles, estima pelo que o serviço diz que trocou
-  const preco = {}, mat = {};
+  const preco = {}, mat = {}, trafo = {};
   linhas_(ss, 'PREÇOS MATERIAIS', 4, 0).forEach(function (r) { preco[cod_(r[0])] = num_(r[3]) || 0; });
   linhas_(ss, 'MATERIAIS', 9, 1).forEach(function (r) {
     const o = cod_(r[1]), n = txt_(r[6]);
+    if (ehTrafo_(n)) trafo[o] = kvaTrafo_(n);
     if (/^(TRAFO|TRANSF|POSTE)/i.test(n)) mat[o] = (mat[o] || 0) + (preco[cod_(r[5])] || estTP_(n)) * (num_(r[8]) || 0);
   });
   const val = linhas_(ss, 'SERVIÇOS', 20, 6).map(function (r) {
     const ot = cod_(r[6]), p = num_(r[15]), est = mat[ot] ? 0 : estServ_(txt_(r[9]), preco);
     const vm = mat[ot] ? Math.round(mat[ot] * 100) / 100 : est || '', om = mat[ot] ? 'lançado' : est ? 'estimado' : '';
-    return [/^\d+$/.test(ot) ? Number(ot) : ot, cod_(r[8]), txt_(r[0]), txt_(r[5]), r[2] instanceof Date ? r[2] : '', txt_(r[9]), p === null ? '' : p, txt_(r[14]), pastas[ot] || pastas[cod_(r[8])] ? 'SIM' : '', vm, om];
+    return [/^\d+$/.test(ot) ? Number(ot) : ot, cod_(r[8]), txt_(r[0]), txt_(r[5]), r[2] instanceof Date ? r[2] : '', txt_(r[9]), p === null ? '' : p, txt_(r[14]), pastas[ot] || pastas[cod_(r[8])] ? 'SIM' : '', vm, om, trafo[ot] || trafoServ_(txt_(r[9]))];
   });
   const sh = SpreadsheetApp.openById(PLANILHA_FECHAMENTO).getSheetByName('BASE MANUTENÇÃO');
   const antes = sh.getRange(2, 1, Math.max(1, sh.getMaxRows() - 1), 1).getValues().filter(function (r) { return r[0] !== ''; }).length;
@@ -312,8 +323,8 @@ function atualizarBaseManutencao() {
   if (h === props.getProperty('ultima_base_manut') && antes === val.length) return;
   if (sh.getMaxRows() < val.length + 50) sh.insertRowsAfter(sh.getMaxRows(), val.length + 50 - sh.getMaxRows());
   sh.getRange(2, 2, sh.getMaxRows() - 1, 1).setNumberFormat('@');
-  sh.getRange(2, 1, val.length, 11).setValues(val);
-  if (antes > val.length) sh.getRange(2 + val.length, 1, antes - val.length, 11).clearContent();
+  sh.getRange(2, 1, val.length, 12).setValues(val);
+  if (antes > val.length) sh.getRange(2 + val.length, 1, antes - val.length, 12).clearContent();
   props.setProperty('ultima_base_manut', h);
   console.log('BASE MANUTENÇÃO atualizada: ' + val.length + ' serviços');
 }
