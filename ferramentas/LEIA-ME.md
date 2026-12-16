@@ -6,7 +6,7 @@ O workflow `.github/workflows/publicar.yml` publica o site sem esta pasta e sem 
 |---|---|
 | `verificar_publicacao.py` | Trava de segurança. Roda sozinha no GitHub a cada envio: se um painel sair sem login, ou se uma base aberta (`.csv`, `.xlsx`, `dados.js`, `linhas.bin`) ou uma chave for enviada, o site **não** é atualizado e o GitHub avisa por e-mail. |
 | `cifrar_localiza.py` | Criptografa a base do Localiza Obras (`dados.js` + `linhas.bin` → `dados.enc` + `linhas.enc`). A chave sai do `acesso_painel.json` do pacote nuvem. |
-| `Login_Paineis.gs.modelo` | Código do Apps Script "Login Painéis Proenergy" v1.2 (v1.2, 10/12/2026: ação `acessos` do painel de acessos) (com `__CHAVE__` no lugar da chave). A versão pronta para colar, com a chave, está no Drive em *03 NUVEM*. |
+| `Login_Paineis.gs.modelo` | Código do Apps Script "Login Painéis Proenergy" v1.3 (v1.2, 10/12/2026: ação `acessos` do painel de acessos; v1.3, 16/12/2026: ação `emergencial` do painel de manutenção emergencial e cópia da aba BASE MANUTENÇÃO) (com `__CHAVE__` no lugar da chave). A versão pronta para colar, com a chave, está no Drive em *03 NUVEM*. |
 | `icones_paineis.py` | Na publicação, troca o ícone dos painéis (geral.html e fechamento.html), que vêm do modelo de login apontando para o ícone do Localiza, pelos ícones próprios em `icones/geral/` e `icones/fechamento/`. |
 | `limpar_historico.sh` | Apaga o histórico antigo do GitHub, onde ainda há versões abertas dos painéis. Rodar uma vez só. |
 
