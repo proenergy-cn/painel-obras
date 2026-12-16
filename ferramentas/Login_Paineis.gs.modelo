@@ -234,13 +234,14 @@ function emergencial_(c) {
   const mat = linhas_(ss, 'MATERIAIS', 14, 1).map(function (r) {
     return [cod_(r[1]), cod_(r[5]), txt_(r[6]), txt_(r[7]), num_(r[8]), txt_(r[9])];
   });
+  const prec = linhas_(ss, 'PREÇOS MATERIAIS', 6, 0).map(function (r) { return [cod_(r[0]), num_(r[3]), txt_(r[5])]; });
   const hist = linhas_(ss, 'JÁ APONTADOS (PASTAS)', 11, 0).map(function (r) {
     return [cod_(r[0]), cod_(r[1]), dia_(r[2]), txt_(r[3]), txt_(r[4]), txt_(r[5]), txt_(r[6]), txt_(r[7]), txt_(r[8]), dia_(r[9]), txt_(r[10])];
   });
   const lanc = linhas_(SpreadsheetApp.openById(PLANILHA_FECHAMENTO), 'LANÇAMENTOS MANUTENÇÃO', 5, 1).map(function (r) {
     return [r[0] instanceof Date ? Utilities.formatDate(r[0], FUSO, 'yyyy-MM-dd HH:mm') : '', cod_(r[1]), txt_(r[2]), num_(r[3]), txt_(r[4])];
   });
-  return { ok: true, gerado: Utilities.formatDate(new Date(), FUSO, 'yyyy-MM-dd HH:mm'), serv: serv, mat: mat, hist: hist, lanc: lanc };
+  return { ok: true, gerado: Utilities.formatDate(new Date(), FUSO, 'yyyy-MM-dd HH:mm'), serv: serv, mat: mat, prec: prec, hist: hist, lanc: lanc };
 }
 // linhas preenchidas de uma aba (dados a partir da linha 5; "chave" = coluna que não pode estar vazia)
 function linhas_(ss, aba, ncol, chave) {
@@ -269,9 +270,14 @@ function dia_(v) {
 function atualizarBaseManutencao() {
   const ss = SpreadsheetApp.openById(PLANILHA_EMERGENCIAL), pastas = {};
   linhas_(ss, 'JÁ APONTADOS (PASTAS)', 2, 0).forEach(function (r) { pastas[cod_(r[0])] = 1; if (cod_(r[1])) pastas[cod_(r[1])] = 1; });
+  // valor do material de cada OT = quantidade x preço de referência; sem material lançado, vale o trafo citado na descrição, ex.: (111283)
+  const preco = {}, mat = {};
+  linhas_(ss, 'PREÇOS MATERIAIS', 4, 0).forEach(function (r) { preco[cod_(r[0])] = num_(r[3]) || 0; });
+  linhas_(ss, 'MATERIAIS', 9, 1).forEach(function (r) { const o = cod_(r[1]); mat[o] = (mat[o] || 0) + (preco[cod_(r[5])] || 0) * (num_(r[8]) || 0); });
   const val = linhas_(ss, 'SERVIÇOS', 20, 6).map(function (r) {
-    const ot = cod_(r[6]), p = num_(r[15]);
-    return [/^\d+$/.test(ot) ? Number(ot) : ot, cod_(r[8]), txt_(r[0]), txt_(r[5]), r[2] instanceof Date ? r[2] : '', txt_(r[9]), p === null ? '' : p, txt_(r[14]), pastas[ot] || pastas[cod_(r[8])] ? 'SIM' : ''];
+    const ot = cod_(r[6]), p = num_(r[15]), cit = /\((111\d{3})\)/.exec(txt_(r[9])), est = cit ? preco[cit[1]] : 0;
+    const vm = mat[ot] !== undefined ? Math.round(mat[ot] * 100) / 100 : est || '', om = mat[ot] !== undefined ? 'lançado' : est ? 'estimado' : '';
+    return [/^\d+$/.test(ot) ? Number(ot) : ot, cod_(r[8]), txt_(r[0]), txt_(r[5]), r[2] instanceof Date ? r[2] : '', txt_(r[9]), p === null ? '' : p, txt_(r[14]), pastas[ot] || pastas[cod_(r[8])] ? 'SIM' : '', vm, om];
   });
   const sh = SpreadsheetApp.openById(PLANILHA_FECHAMENTO).getSheetByName('BASE MANUTENÇÃO');
   const antes = sh.getRange(2, 1, Math.max(1, sh.getMaxRows() - 1), 1).getValues().filter(function (r) { return r[0] !== ''; }).length;
@@ -281,8 +287,8 @@ function atualizarBaseManutencao() {
   if (h === props.getProperty('ultima_base_manut') && antes === val.length) return;
   if (sh.getMaxRows() < val.length + 50) sh.insertRowsAfter(sh.getMaxRows(), val.length + 50 - sh.getMaxRows());
   sh.getRange(2, 2, sh.getMaxRows() - 1, 1).setNumberFormat('@');
-  sh.getRange(2, 1, val.length, 9).setValues(val);
-  if (antes > val.length) sh.getRange(2 + val.length, 1, antes - val.length, 9).clearContent();
+  sh.getRange(2, 1, val.length, 11).setValues(val);
+  if (antes > val.length) sh.getRange(2 + val.length, 1, antes - val.length, 11).clearContent();
   props.setProperty('ultima_base_manut', h);
   console.log('BASE MANUTENÇÃO atualizada: ' + val.length + ' serviços');
 }
