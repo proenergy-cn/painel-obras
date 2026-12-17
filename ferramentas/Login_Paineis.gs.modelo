@@ -28,6 +28,7 @@ const CHAVE = '__CHAVE__';
 const HORAS_SESSAO = 3;         // depois disso o navegador pede a senha de novo (01/12/2026: 3 horas)
 const MAX_ERROS = 5;            // senhas erradas seguidas -> bloqueio de 15 minutos
 const VERSAO = 'painel-1.3';
+const LINK_EMERGENCIAL = '99c3393001f4d06d696d48ffb5fca2ccf66be783e7f43c9714a2cb183c8a7d3f';   // SHA-256 do código do link direto da manutenção emergencial (17/12/2026); '' = só com login
 const FUSO = 'America/Fortaleza';
 
 // ------------------------------------------------------------------ App da Web
@@ -221,11 +222,18 @@ function acessos_(c) {
 }
 
 // ------------------------------------------------------------------ manutenção emergencial (16/12/2026)
+function linkOk_(k) {   // quem abre pelo link direto não faz login
+  return !!LINK_EMERGENCIAL && Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, k).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('') === LINK_EMERGENCIAL;
+}
 function emergencial_(c) {
-  const t = confereToken_(String(c.token || ''));
-  if (!t) return { ok: false, msg: 'Seu acesso venceu. Toque em Sair e entre de novo.' };
-  const usr = acharUsuario_(t.u), neg = !usr ? 'Usuário não encontrado.' : semPermissao_(usr);
-  if (neg) return { ok: false, msg: neg };
+  if (c.link) {
+    if (!linkOk_(String(c.link))) return { ok: false, msg: 'Este link não vale mais. Peça o link novo.' };
+  } else {
+    const t = confereToken_(String(c.token || ''));
+    if (!t) return { ok: false, msg: 'Seu acesso venceu. Toque em Sair e entre de novo.' };
+    const usr = acharUsuario_(t.u), neg = !usr ? 'Usuário não encontrado.' : semPermissao_(usr);
+    if (neg) return { ok: false, msg: neg };
+  }
   const ss = SpreadsheetApp.openById(PLANILHA_EMERGENCIAL);
   const serv = linhas_(ss, 'SERVIÇOS', 20, 6).map(function (r) {
     return [cod_(r[6]), cod_(r[8]), txt_(r[0]), txt_(r[1]), dia_(r[2]), txt_(r[4]), txt_(r[5]), txt_(r[9]), txt_(r[10]), txt_(r[11]),
