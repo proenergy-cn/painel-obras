@@ -27,6 +27,13 @@ Manual (num computador com a chave):
 `python3 -I ferramentas/localiza/atualizar_semanal.py <acesso_painel.json> "<Tecnica proenergy ....xlsx>" [<pasta com kmz> <manifesto.json>]`
 (o manifesto pode ser `{}`). Depois publique `localiza/dados.enc`, `localiza/linhas.enc` e `localiza/sw.js`.
 
+### Desde 17/12/2026: equipamentos e linhas vêm da Rede MT
+
+A base publicada junta a Rede MT da Enel (posição, alimentador, clientes, kVA, linhas e cabo) com os KMZ de 07/12/2026
+(tipo, corte e proteção). A rotina semanal só troca as **obras** e conserva o resto, inclusive o cabo (`cabo`, `rede`, `corte`
+em dados.enc). KMZ colocado na pasta 04 do Drive não é aplicado: aparece no relatório em `kmz_com_erro`. Para Rede MT nova,
+usar `combinar_rede_mt.py` (no código-fonte do app) e publicar com `cifrar_localiza.py`.
+
 ## Como o Localiza recebe a chave
 
 - Depois do login no app, ele pede a chave ao Apps Script dos painéis (ação `chave_app`), usando a mesma senha.

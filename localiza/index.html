@@ -850,6 +850,7 @@ body:not(.vMapa) #rodape .aviso{display:none}
 .minha{position:absolute;left:-9px;top:-9px;width:18px;height:18px;background:#ff4fa3;border:3px solid #fff;border-radius:4px;transform:rotate(45deg);box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .item button+button{margin-left:-4px}
 @media(max-width:899px){main.mini #utm>.utm-grade,main.mini #utm>.utm-nome{display:none}}
+.conf{color:#a65f00;font-weight:700}
 </style>
 </head>
 <body>
@@ -981,7 +982,7 @@ D.obras.forEach(o=>OB[o[0]]=o);
 D.equip.forEach(e=>EQ[e[0]]=e);
 const SE={};D.equip.forEach(e=>{if(!e[5]&&!e[6]&&e[4]==='')SE[e[0]]=e});
 const dtBase=(String(D.base||'').match(/(\d\d)-(\d\d)-(\d{4})/)||[]).slice(1,3).join('/');
-document.getElementById('versao').textContent=(dtBase?'Base técnica de '+dtBase+' · ':'Base de '+D.gerado+' · ')+D.obras.length+' obras · '+D.equip.length.toLocaleString('pt-BR')+' equipamentos';
+document.getElementById('versao').textContent=(dtBase?'Base técnica de '+dtBase+' · ':'Base de '+D.gerado+' · ')+D.obras.length+' obras · '+D.equip.length.toLocaleString('pt-BR')+' equipamentos'+(D.rede?' · Rede MT de '+D.rede.slice(0,5):'');
 document.getElementById('versao').title='Gerada em '+D.gerado;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
@@ -1037,17 +1038,21 @@ function religadores(e){
       const m=(cod||al).match(/([A-Z]\d+)$/),se=SE[cod.slice(0,3)];
       r.push({n:'21'+(m?m[1]:cod),sub:'Religador de saída do alimentador '+cod+' (subestação '+cod.slice(0,3)+')',la:se&&se[1],lo:se&&se[2]});break;
     }
-    const p=EQ[cod];
+    const p=EQ[cod];if(p&&p[13])r.conf=1;
     if(/Religador/i.test(tipo))r.push({n:cod,sub:p?('Religador · '+p[3]+' · '+(p[11]||'?')+' clientes'):'Religador (não localizado nos KMZ carregados)',la:p&&p[1],lo:p&&p[2],cod:cod});
     if(!p){if(r.length<2&&al){const m=al.match(/([A-Z]\d+)$/);r.push({n:'21'+(m?m[1]:al),sub:'Religador de saída do alimentador '+al+' (cadeia incompleta no KMZ, confira)'})}break}
     tipo=p[7];cod=p[6];al=p[3]||al;
+    if(!cod&&p[13]&&r.length<2&&al){const m=al.match(/([A-Z]\d+)$/);r.push({n:'21'+(m?m[1]:al),sub:'Religador de saída do alimentador '+al+' (pode haver outro religador antes: a rede mudou, confirme em campo)'})}
   }
   return r;
 }
+const MOTIVO={1:'Este equipamento trocou de alimentador desde os KMZ de '+D.corte+'.',2:'Equipamento novo: ainda sem elemento de corte e proteção na base.',3:'O elemento de corte ou de proteção deste equipamento mudou na rede desde '+D.corte+'.'};
+const avisoConf=e=>e[13]?'<div class="aviso"><b>⚠ Confirmar em campo.</b> '+MOTIVO[e[13]]+'</div>':'';
+const fonteCorte=()=>D.corte?'<div class="dica">Corte e proteção: KMZ Enel de '+D.corte+'. Confirme em campo.</div>':'';
 function htmlCadeia(e){
   const c=religadores(e);
   if(!c.length)return '<div class="aviso">Sem elemento de proteção informado no KMZ da Enel para este equipamento.</div>';
-  return c.map((p,i)=>'<div class="prot"><div class="n">'+(i+1)+'º religador anterior</div><b>'+esc(p.n)+'</b><div class="dica" style="margin:2px 0 0">'+esc(p.sub)+'</div>'+
+  return (c.conf&&!e[13]?'<div class="aviso"><b>⚠ Confirmar em campo.</b> Um elemento de proteção deste caminho mudou na rede desde '+D.corte+'.</div>':'')+c.map((p,i)=>'<div class="prot"><div class="n">'+(i+1)+'º religador anterior</div><b>'+esc(p.n)+'</b><div class="dica" style="margin:2px 0 0">'+esc(p.sub)+'</div>'+
     ((p.la||(p.cod&&EQ[p.cod]))?'<div class="acoes">'+(p.la?'<a href="'+mapa(p.la,p.lo)+'" target="_blank">Ver no Maps</a>':'')+(p.cod&&EQ[p.cod]?'<button onclick="abrirEq(\''+p.cod+'\')">Detalhes</button>':'')+'</div>':'')+'</div>').join('');
 }
 function afetaTxt(x){
@@ -1108,11 +1113,11 @@ function buscaEq(){
     return;
   }
   R.innerHTML='<div class="card"><span class="tag">'+esc(e[5]||e[4])+'</span><h2 style="margin-top:8px">'+e[0]+'</h2>'+
-    lin('Alimentador',e[3])+lin('Afetação',afetaTxt(e))+lin('Telecomando',e[12])+
+    lin('Alimentador',e[3])+lin('Cabo da rede',cabosTxt(e))+lin('Afetação',afetaTxt(e))+lin('Telecomando',e[12])+
     lin('Coordenada UTM',utmTxt(e[1],e[2]))+lin('Lat, long',e[1].toFixed(6)+', '+e[2].toFixed(6))+
     '<a class="btn" href="'+mapa(e[1],e[2])+'" target="_blank">🗺️ Abrir no Google Maps</a>'+apple(e[1],e[2],e[0])+
     '<a class="btn verde" href="'+rota(e[1],e[2])+'" target="_blank">🚗 Traçar rota</a>'+btnRua(e[1],e[2])+'<button class="btn linha" onclick="compartilharLocal('+e[1]+','+e[2]+',\''+esc((e[5]||e[4]||'Equipamento')+' '+e[0]+(e[3]?' · '+e[3]:'')).replace(/'/g,'')+'\')">📤 Compartilhar localização</button><button class="btn cinza" onclick="verNoMapa('+e[1]+','+e[2]+',\''+e[0]+'\')">🧭 Ver no mapa do app</button></div>'+
-    '<div class="card"><h3>Desligamento</h3>'+htmlCorte(e)+'</div>'+'<div class="card"><h3>Somente Linha Viva · religadores anteriores</h3>'+htmlCadeia(e)+'</div>';
+    '<div class="card"><h3>Desligamento</h3>'+avisoConf(e)+htmlCorte(e)+fonteCorte()+'</div>'+'<div class="card"><h3>Somente Linha Viva · religadores anteriores</h3>'+avisoConf(e)+htmlCadeia(e)+fonteCorte()+'</div>';
   marca(e[1],e[2],e[0]);
 }
 // ===== MAPA (Leaflet + tiles OpenStreetMap guardados no aparelho) =====
@@ -1177,10 +1182,30 @@ function iniciaMapa(){
       if(seguir){const c=MAPA.latLngToContainerPoint(gpsPos),t=MAPA.getSize();if(c.x<t.x*.25||c.x>t.x*.75||c.y<t.y*.25||c.y>t.y*.75)vaiGps()}}
   },()=>{},{enableHighAccuracy:true,maximumAge:5000});
 }
+// ===== CABO DA REDE (Rede MT): um índice de cabo por polilinha de linhas.bin =====
+const CABO=D.cabo?{n:D.cabo.n,p:Uint8Array.from(atob(D.cabo.p),c=>c.charCodeAt(0))}:null;
+function caboTxt(c){
+  if(!c)return 'não informado';
+  if(/^\d{6,}$/.test(c))return 'bitola não informada (cód. Enel '+c+')';
+  const m=c.match(/^([A-Z]+)([^#]*)(?:#(.+))?$/);if(!m)return c;
+  return (m[1]+' '+m[2]).trim()+(m[3]==='SUB'?' · subterrâneo':m[3]?' · '+m[3]+(m[3]==='1'?' fase':' fases'):'');
+}
+// cabos do mesmo alimentador que chegam no ponto (até ~12 m)
+function cabosEm(la,lo,al){
+  if(!CABO||!LIN||!al)return [];
+  const px=lo*1e5,py=la*1e5,L=12,r=new Map();
+  linhasNoRet(px-L,py-L,px+L,py+L,i=>{if(LIN.nomes[LIN.al[i]]!==al)return;
+    for(let k=LIN.ini[i]+1;k<LIN.ini[i+1];k++){const x=LIN.X[k-1],y=LIN.Y[k-1],dx=LIN.X[k]-x,dy=LIN.Y[k]-y,q=dx*dx+dy*dy;
+      const s=q?Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/q)):0,d=Math.hypot(px-x-s*dx,py-y-s*dy);
+      if(d<=L){const c=CABO.n[CABO.p[i]];if(!r.has(c)||r.get(c)>d)r.set(c,d)}}});
+  return [...r].sort((a,b)=>a[1]-b[1]).map(a=>caboTxt(a[0]));
+}
+const cabosTxt=e=>cabosEm(e[1],e[2],e[3]).join(' / ');
 function popEq(e){
   return '<div class="pop"><b>'+e[0]+'</b><br><small>'+esc(e[5]||e[4])+' · '+esc(e[3])+'</small>'+
     '<br><small>Afetação: <b>'+esc(afetaTxt(e))+'</b></small>'+
-    (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>':'')+
+    (cabosTxt(e)?'<br><small>Cabo: <b>'+esc(cabosTxt(e))+'</b></small>':'')+
+    (e[8]?'<br><small>Corte: <b>'+esc(e[9]+' '+e[8])+'</b></small>':'')+(e[13]?'<br><small class="conf">⚠ Corte/proteção: confirmar em campo</small>':'')+
     '<div class="acoes"><button onclick="abrirEq(\''+e[0]+'\')">Ficha</button>'+(e[3]?'<button onclick="destacar(\''+e[3]+'\')">Alimentador</button>':'')+'<a href="'+rota(e[1],e[2])+'" target="_blank">Rota</a><a href="'+rua(e[1],e[2])+'" target="_blank">Street View</a></div></div>';
 }
 
@@ -1248,7 +1273,7 @@ function linhaPerto(pc,lim){
     let p=cp(ini[i]);for(let k=ini[i]+1;k<ini[i+1];k++){const q=cp(k),dx=q[0]-p[0],dy=q[1]-p[1],L2=dx*dx+dy*dy;
       let t=L2?((pc.x-p[0])*dx+(pc.y-p[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(pc.x-p[0]-t*dx,pc.y-p[1]-t*dy);
       if(d<md){md=d;melhor=i}p=q}});
-  return melhor!==null&&md<=lim?LIN.al[melhor]:null;
+  return melhor!==null&&md<=lim?melhor:null;
 }
 function destacar(nome){
   if(!LIN){toast('Linhas ainda carregando…');return}
@@ -1258,7 +1283,7 @@ function destacar(nome){
   const bx=document.getElementById('bDest');bx.style.display=DEST===null?'none':'block';bx.textContent='✕ '+(DEST===null?'':LIN.nomes[DEST]);
   if(DEST!==null)toast('Destacando '+nome);
 }
-function popAlim(a){const n=LIN.nomes[a];return '<div class="pop"><b>Alimentador '+esc(n)+'</b><br><small>Subestação '+esc(n.slice(0,3))+'</small><div class="acoes"><button onclick="destacar(\''+n+'\')">Destacar</button></div></div>'}
+function popAlim(i){const n=LIN.nomes[LIN.al[i]];return '<div class="pop"><b>Alimentador '+esc(n)+'</b><br><small>Subestação '+esc(n.slice(0,3))+'</small>'+(CABO?'<br><small>Cabo neste trecho: <b>'+esc(caboTxt(CABO.n[CABO.p[i]]))+'</b></small>':'')+'<div class="acoes"><button onclick="destacar(\''+n+'\')">Destacar</button></div></div>'}
 const GOB={};OBRAS_AT.forEach(o=>{const k=Math.floor(o[1]/CEL)+'_'+Math.floor(o[2]/CEL);(GOB[k]=GOB[k]||[]).push(o)});
 function noRetangulo(G,s,w,n,e,f){
   for(let i=Math.floor(s/CEL);i<=Math.floor(n/CEL);i++)for(let j=Math.floor(w/CEL);j<=Math.floor(e/CEL);j++){
@@ -1411,7 +1436,7 @@ function obrasPerto(){
   {enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 // ===== CONTROLE DE ACESSO (usuário/senha + registro de uso na planilha Google) =====
-const API='https://script.google.com/macros/s/AKfycbzGxae_vJbcoPtywH2JH7ooD9LN3VmmQHMeryFhoF_gr-YmnDVQ__Wgmf-hIaRHC36xvA/exec',VERSAO='web-1.9.0',DIAS=7;
+const API='https://script.google.com/macros/s/AKfycbzGxae_vJbcoPtywH2JH7ooD9LN3VmmQHMeryFhoF_gr-YmnDVQ__Wgmf-hIaRHC36xvA/exec',VERSAO='web-1.9.1',DIAS=7;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const EH_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&'ontouchend' in document);
 let APARELHO=LS.get('aparelho',null);

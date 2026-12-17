@@ -290,8 +290,16 @@ def main():
     antes = {o[0] for o in atual["obras"]}; agora = {o[0] for o in obras}
     res["obras"]["entraram"] = len(agora - antes); res["obras"]["sairam"] = len(antes - agora)
 
+    # Base da Rede MT (17/12/2026): linhas com o cabo de cada trecho e avisos "confirmar em campo". Um KMZ antigo por cima
+    # apagaria o cabo e traria o traçado velho: não é aplicado, só avisado no relatório.
+    rede_mt = bool(atual.get("cabo"))
+    if rede_mt and a.kmz and os.path.isdir(a.kmz):
+        for f in sorted(os.listdir(a.kmz)):
+            if f.lower().endswith(".kmz"):
+                res.setdefault("kmz_com_erro", []).append("%s: NÃO aplicado, a base agora vem da Rede MT (%s). Pedir ao Claude para juntar as duas fontes (combinar_rede_mt.py)" % (f, atual.get("rede", "")))
+
     novas = {}
-    if a.kmz and os.path.isdir(a.kmz):
+    if a.kmz and os.path.isdir(a.kmz) and not rede_mt:
         man = json.load(open(a.manifesto, encoding="utf-8")) if a.manifesto else {}
         lidos = []
         for f in sorted(os.listdir(a.kmz)):
@@ -337,10 +345,15 @@ def main():
              "kmz": sorted(v[0] for v in kmz_mod.values()) or atual.get("kmz", []), "kmz_mod": kmz_mod,
              "obras": obras, "equip": saida}
     if not kmz_mod: dados["kmz"] = atual.get("kmz", [])
+    for k in ("rede", "corte", "cabo"):            # datas das fontes e cabo de cada polilinha (mesma ordem de linhas.enc)
+        if k in atual: dados[k] = atual[k]
     os.makedirs(a.saida, exist_ok=True)
     js = json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     open(os.path.join(a.saida, "dados.enc"), "wb").write(cl.cifrar(ch, js))
-    open(os.path.join(a.saida, "linhas.enc"), "wb").write(cl.cifrar(ch, grava_linhas(seg)))
+    lb = grava_linhas(seg)
+    if rede_mt and lb != cl.abrir(ch, open(os.path.join(a.atual, "linhas.enc"), "rb").read()):
+        raise SystemExit("ERRO: as linhas mudaram de ordem e o cabo ficaria trocado. Nada foi alterado.")
+    open(os.path.join(a.saida, "linhas.enc"), "wb").write(cl.cifrar(ch, lb))
     res.update({"gerado": agora_br, "equipamentos": len(saida), "alimentadores_com_linha": len([n for n in seg if seg[n]]),
                 "subestacoes_kmz": len({sub_de(e) for e in equip})})
     print(json.dumps(res, ensure_ascii=False))
