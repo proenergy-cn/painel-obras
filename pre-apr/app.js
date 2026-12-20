@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.6.8-web';
+const VERSAO = '1.6.9-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -87,6 +87,7 @@ const SCHEMA = [
     { t:'area', k:'lv_obs', label:'OBS' },
   ]},
   { sec:'BT Energizada', quando:'exec_bt', itens:[
+    { t:'text', k:'alimentador', label:'Alimentador', ph:'Ex.: CAT01C6', max:25, dica:'A Enel exige. No PDF ele sai no fim da Descrição da Atividade, depois do que você escreveu.' },
     { t:'dois', itens:[ { t:'text', k:'et1', label:'ET1' }, { t:'text', k:'et2', label:'ET2' } ] },
     { t:'area', k:'bt_obs', label:'OBS' },
   ]},
@@ -194,7 +195,7 @@ let salvarT = null;
 function agendarSalvar(){ clearTimeout(agendarSalvar._c); agendarSalvar._c = setTimeout(() => { if (typeof contarObrigatorios === 'function') contarObrigatorios(); }, 250); if (atual && atual.pdfNome) atual.alteradoAposPDF = true; clearTimeout(salvarT); salvarT = setTimeout(salvarAgora, 500); }
 async function salvarAgora(){ if (!atual) return; clearTimeout(salvarT); atual.atualizado = Date.now(); await DB.put(atual); }
 
-const CAMPOS_OBRA = ['diretoria','gerencia','processo','contrato','projeto','tipo','endereco','descricao','equipamento','ci','chi','tipo_inst'];
+const CAMPOS_OBRA = ['diretoria','gerencia','processo','contrato','projeto','tipo','endereco','descricao','alimentador','equipamento','ci','chi','tipo_inst'];
 async function novoForm(base){
   const ult = (await DB.cfgGet('ultimos')) || {};
   const dono = await DB.cfgGet('dono');
@@ -339,6 +340,7 @@ async function lerPrePDF(bytes){
     if (sobra.length) avisos.push('texto que não encaixou: ' + sobra.map(x => x.t).join(' ').slice(0, 60));
   }
   if (f.data) f.data = f.data.split('/').reverse().join('-');
+  separarAlimentador(f);
   const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }), pags = doc.getPages();
   // aprovador: a assinatura é uma imagem; reconhece pelo tamanho da arte
   if (!f.ass_aprov) {
@@ -491,7 +493,7 @@ function atualizarAuto(){
   });
 }
 const AUTO = {};
-const OBRIG_KEYS = new Set(['projeto','endereco','tipo_inst']);
+const OBRIG_KEYS = new Set(['projeto','endereco','tipo_inst','alimentador']);
 function campo(label, input){
   const k = input && input.getAttribute && input.getAttribute('data-req');
   const obr = k && (OBRIG_KEYS.has(k) || (input.classList.contains('seg') && /_sim$/.test(k)));
@@ -500,9 +502,11 @@ function campo(label, input){
 function renderItem(it){
   switch (it.t) {
     case 'text': {
-      const i = el('input',{type:'text', value: atual[it.k] || '', inputmode: it.mode || null, autocomplete:'off', 'data-req': it.k,
+      const i = el('input',{type:'text', value: atual[it.k] || '', inputmode: it.mode || null, autocomplete:'off', 'data-req': it.k, placeholder: it.ph || null, maxlength: it.max || null,
         oninput: e => { setv(it.k, e.target.value.toUpperCase()); limparFalta(e.target); } });
-      return campo(it.label, i);
+      const c = campo(it.label, i);
+      if (it.dica) c.append(el('p',{class:'ajuda dica-campo'}, it.dica));
+      return c;
     }
     case 'area': {
       const a = el('textarea',{ oninput: e => setv(it.k, e.target.value.toUpperCase()) }); a.value = atual[it.k] || '';
@@ -868,6 +872,20 @@ let LAYOUT = null;
 const bytesDe = async url => new Uint8Array(await (await fetch(url)).arrayBuffer());
 async function bytesDeURL(src){ if (src.startsWith('data:')) { const b = atob(src.split(',')[1]); const u = new Uint8Array(b.length); for (let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; } return bytesDe(src); }
 
+// O formulário Enel não tem campo de alimentador para BT Energizada: ele sai no fim da Descrição da Atividade.
+const alimentadorDe = f => String(f.alimentador || '').toUpperCase().replace(/\s+/g, ' ').trim();
+const alimentadorOk = f => /\d/.test(alimentadorDe(f));      // todo alimentador tem número (ex.: CAT01C6); "-" ou "NA" não valem
+function linhaAlimentador(f){
+  const a = alimentadorDe(f); if (!f.exec_bt || !a) return '';
+  const ja = new RegExp('ALIM[A-Z]*\\.?[\\s:–-]*' + a.replace(/[^A-Z0-9 ]/g, '\\$&') + '(?![A-Z0-9])');
+  return ja.test(String(f.descricao || '').toUpperCase()) ? '' : 'ALIMENTADOR: ' + a;      // já escreveu na descrição: não repete
+}
+// PRÉ refeita a partir do PDF: devolve o alimentador para a caixinha dele
+function separarAlimentador(f){
+  const m = f.exec_bt && !f.alimentador && /^([\s\S]*?)\s*ALIMENTADOR: ([A-Z0-9][^:]{0,24})$/.exec(f.descricao || '');
+  if (m && /\d/.test(m[2])) { f.descricao = m[1]; f.alimentador = m[2].trim(); }
+}
+
 function valorPDF(f, k){
   let v = f[k];
   if (k === 'data') return dataBR(v);
@@ -887,7 +905,8 @@ function quebrar(txt, font, size, larg){
   }
   return linhas;
 }
-function desenharTexto(page, d, txt, fontes){
+function desenharTexto(page, d, txt, fontes, fim){      // fim: última linha que nunca pode ser cortada
+  if (fim) txt = txt.trim() ? txt.replace(/\s+$/, '') + '\n' + fim : fim;
   const font = d.bold ? fontes.b : fontes.r;
   const pad = 1.5, larg = d.xr - d.xl - 2*pad;
   let size = d.size, linhas, lh;
@@ -896,7 +915,7 @@ function desenharTexto(page, d, txt, fontes){
     for (;;) {
       lh = size * 1.18; linhas = quebrar(txt, font, size, larg);
       const cabe = Math.max(1, Math.floor((altura - 1) / lh));
-      if (linhas.length <= cabe || size <= 5.5) { linhas = linhas.slice(0, cabe); break; }
+      if (linhas.length <= cabe || size <= 5.5) { if (linhas.length > cabe) linhas = fim ? linhas.slice(0, cabe - 1).concat(fim) : linhas.slice(0, cabe); break; }
       size -= 0.5;
     }
   } else {
@@ -943,8 +962,8 @@ async function gerarPDF(f){
   nomesAtuais(f); f.resp_processo = respProcesso(f); Object.assign(f, FIXOS); f.ass_viab = f.resp_viab || f.ass_viab || '';
   for (const [k, d] of Object.entries(LAYOUT.text)) {
     if (k === 'ass_viab' || k === 'ass_aprov') continue;
-    const v = valorPDF(f, k); if (!v) continue;
-    desenharTexto(pags[d.p], d, v, fontes);
+    const v = valorPDF(f, k), fim = k === 'descricao' ? linhaAlimentador(f) : ''; if (!v && !fim) continue;
+    desenharTexto(pags[d.p], d, v, fontes, fim);
   }
   for (const [k, d] of Object.entries(LAYOUT.check)) {
     if (!f[k]) continue;
@@ -1039,6 +1058,7 @@ function b64(bytes){ let s = ''; const c = 0x8000; for (let i = 0; i < bytes.len
 function obrigatorios(f){
   const out = [];
   for (const [k, l] of [['projeto','Número PROJETO'],['endereco','Endereço'],['tipo_inst','Tipo de Inst.']]) if (!f[k]) out.push({ k, l });
+  if (f.exec_bt && !alimentadorOk(f)) out.push({ k: 'alimentador', l: 'Alimentador (BT Energizada)' });
   for (const s of SCHEMA) {
     if (s.quando && !f[s.quando]) continue;
     for (const it of s.itens) if (it.t === 'sn' && !f[it.sim] && !f[it.nao]) out.push({ k: it.sim, l: it.label });

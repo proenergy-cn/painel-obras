@@ -143,6 +143,16 @@ async function testaPreApr(browser, base) {
     await DB.cfgSet('ids', [99001]); renderForm();
   });
   ok(/ok/.test(await page.textContent('#btnFaltam')), 'contador mostra obrigatórios ok depois de preencher');
+  // BT Energizada: alimentador obrigatório, sai no fim da Descrição da Atividade (o formulário Enel não tem o campo)
+  ok(await page.isHidden('[data-req="alimentador"]'), 'sem BT Energizada o campo Alimentador não aparece');
+  await page.click('.chips button:text-is("BT Energizada")');
+  await page.waitForFunction(() => /Faltam 1 obrigat/.test(document.querySelector('#btnFaltam').textContent));
+  ok(await page.isVisible('[data-req="alimentador"]'), 'BT Energizada marcada: pede o Alimentador');
+  await page.fill('[data-req="alimentador"]', 'n/a');
+  ok(await page.evaluate(() => obrigatorios(atual).some(o => o.k === 'alimentador')), 'Alimentador sem número não é aceito');
+  await page.evaluate(() => { atual.descricao = 'TROCAR CRUZETA'; });
+  await page.fill('[data-req="alimentador"]', 'cat01c6');
+  await page.waitForFunction(() => /ok/.test(document.querySelector('#btnFaltam').textContent));
   // o PDF não baixa sozinho (desde a 1.5.0): só pelo botão "Baixar PDF" da tela de PDF pronto
   let baixouSozinho = false; const sentinela = () => { baixouSozinho = true; }; page.on('download', sentinela);
   await page.evaluate(() => acaoGerar(true));
@@ -155,6 +165,7 @@ async function testaPreApr(browser, base) {
   try { txt = require('child_process').execFileSync('python3', ['-c', 'import sys,pypdf;print("\\n".join(p.extract_text() or "" for p in pypdf.PdfReader(sys.argv[1]).pages))', arq]).toString(); }
   catch (e) { ok(false, 'ler o PDF (precisa do python pypdf): ' + e.message); }
   ok(/7654321/.test(txt) && /RUA DO TESTE 100/.test(txt) && /99001/.test(txt), 'PDF gerado com projeto, endereço e ID nos lugares (' + Math.round(fs.statSync(arq).size / 1024) + ' KB)');
+  ok(/TROCAR CRUZETA\s+ALIMENTADOR: CAT01C6/.test(txt), 'alimentador sai depois da descrição');
   ok(erros.length === 0, 'sem erros' + (erros.length ? ': ' + erros.join(' | ') : ''));
   await ctx.close();
 }
