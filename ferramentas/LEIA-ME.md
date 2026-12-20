@@ -79,3 +79,9 @@ registros ao Apps Script "Login Painéis Proenergy" (ação `acessos`, v1.2), qu
 ACESSOS da Controle PRÉ APR (PRÉ APR e logins do PI) e aba REGISTRO da Controle PI (PIs gerados).
 O modelo e o gerador ficam no pacote da nuvem (`scripts/acessos/`). Só precisa gerar de novo se o modelo mudar ou a chave
 dos painéis for trocada: `python3 -I scripts/acessos/gerar_acessos.py aberta.html acessos.html`.
+
+## Projeto em PDF no Localiza (web, 20/12/2026)
+
+A ficha da obra tem o botão "Projeto (PDF)", como no APK 1.9.3. O PDF vem do Apps Script "Localiza - PDF das obras", que só entrega
+para usuário ativo e aparelho liberado (confirma a senha uma vez e vale 30 dias). Nenhum PDF nem link do Drive fica neste repositório.
+Notebook: abre com o leitor do navegador. iPhone: desenha com `comum/lib/pdf.min.js` e tem "Salvar / Enviar". Precisa de internet.
