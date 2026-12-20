@@ -94,6 +94,7 @@ async function testaLocaliza(browser, base, chave, nObras) {
   ok(pedidos.some(p => p.acao === 'chave_app' && p.senha === 'certa'), 'pediu a chave com a senha do login');
   await page.click('nav button[data-a=mapa]');
   await page.waitForTimeout(3000);
+  ok(await page.evaluate(() => new Set(['02-Vistoria', '03-Programado', '04-Em execução', ''].map(e => corObra([0, 0, 0, 0, 0, e]))).size === 4), 'obra com uma cor para cada estado');
   ok(erros.length === 0, 'mapa e linhas sem erro' + (erros.length ? ': ' + erros.join(' | ') : ''));
   // 2) abrir de novo (como offline): usa a chave guardada, sem pedir nada
   pedidos.length = 0;

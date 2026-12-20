@@ -771,6 +771,7 @@ body:not(.vMapa) #rodape .aviso{display:none}
 .leg{display:flex;flex-wrap:wrap;gap:2px 10px;font-weight:600}
 .leg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:-1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .leg em{display:none}
+.bo{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}
 #mapInfo{display:none}
 #rodape .aviso{background:none;border:0;padding:0;margin-top:2px;color:var(--alerta);font-weight:600;font-size:10.5px}
 #assin{position:fixed;z-index:800;left:14px;bottom:6px;pointer-events:none;font-size:9px;letter-spacing:.08em;color:rgba(255,255,255,.72);padding:2px 8px;border-radius:7px;background:rgba(14,21,29,.26);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);text-shadow:0 1px 2px rgba(0,0,0,.5)}
@@ -908,7 +909,7 @@ body:not(.vMapa) #rodape .aviso{display:none}
 </main>
 <div class="mbtn"><button id="bVolta" onclick="voltaMapa()" title="Tirar a seleção (Esc)" aria-label="Tirar a seleção">✕</button><button onclick="centralizar()" title="Minha posição">📍</button><button id="bFundo" onclick="trocaFundo()" title="Satélite / Ruas">🛣️</button><button id="bGuarda" onclick="guardaArea()" title="Guardar esta área para usar sem sinal">📥</button></div>
 <button id="bDest" onclick="destacar(null)"></button>
-<div id="rodape"><div class="leg"><span><i style="background:#c62828"></i>Religador</span><span><i style="background:#ef8a00"></i>Fusível</span><span><i style="background:#1e5aa8"></i>Chave faca</span><span><i style="background:#7b3fa0"></i>Chave NA</span><span><i style="background:#37474f"></i>Trafo/outros</span><span><i style="background:#1f8a4c"></i>Obra aberta</span><span><i style="background:#ff4fa3;border-radius:2px;transform:rotate(45deg)"></i>Minha obra</span><span><i style="background:linear-gradient(90deg,#00e5ff,#ff2bd6,#ffe600);border-radius:2px;width:18px;height:4px;vertical-align:2px"></i>Alimentadores<em> (cada cor um; toque na linha para ver o nome)</em></span></div><div id="mapInfo"></div><div class="aviso">⚠️ Dados extraídos da base técnica Enel, podem conter erros. Verifique em campo a coerência das informações.</div></div>
+<div id="rodape"><div class="leg"><span><i style="background:#c62828"></i>Religador</span><span><i style="background:#ef8a00"></i>Fusível</span><span><i style="background:#1e5aa8"></i>Chave faca</span><span><i style="background:#7b3fa0"></i>Chave NA</span><span><i style="background:#37474f"></i>Trafo/outros</span><span><i style="background:#1fb6ff"></i>Obra em vistoria</span><span><i style="background:#1f9d55"></i>Obra programada</span><span><i style="background:#ffd600"></i>Obra em execução</span><span><i style="background:#ff4fa3;border-radius:2px;transform:rotate(45deg)"></i>Minha obra</span><span><i style="background:linear-gradient(90deg,#00e5ff,#ff2bd6,#ffe600);border-radius:2px;width:18px;height:4px;vertical-align:2px"></i>Alimentadores<em> (cada cor um; toque na linha para ver o nome)</em></span></div><div id="mapInfo"></div><div class="aviso">⚠️ Dados extraídos da base técnica Enel, podem conter erros. Verifique em campo a coerência das informações.</div></div>
 <div id="assin">DESENVOLVIDO PELO SUPERVISOR MAURICIO CASTRO</div>
 <div class="toast" id="toast"></div>
 <script>/* @preserve
@@ -1085,10 +1086,10 @@ function buscaObra(){
   if(!o){
     const sug=D.obras.filter(x=>x[0].startsWith(q)).slice(0,8);
     R.innerHTML='<div class="card"><h3>Não encontrada</h3>Trabalho '+esc(q)+' não está na base técnica carregada (só obras em vistoria, programadas ou em execução, ainda não energizadas, dos contratos Centro Norte e Fortaleza).'+
-      (sug.length?'<div class="dica">Começam com '+esc(q)+':</div>'+sug.map(x=>'<div class="item"><div class="c"><b>'+x[0]+'</b><small>'+esc(x[3])+' · '+esc(x[5])+'</small></div><button onclick="abrirObra(\''+x[0]+'\')">Abrir</button></div>').join(''):'')+'</div>';
+      (sug.length?'<div class="dica">Começam com '+esc(q)+':</div>'+sug.map(x=>'<div class="item"><div class="c"><b>'+x[0]+'</b><small>'+bolaObra(x)+esc(x[3])+' · '+esc(x[5])+'</small></div><button onclick="abrirObra(\''+x[0]+'\')">Abrir</button></div>').join(''):'')+'</div>';
     return;
   }
-  let h='<div class="card"><span class="tag">'+esc(o[5])+'</span><h2 style="margin-top:8px">Trabalho '+o[0]+'</h2>'+
+  let h='<div class="card"><span class="tag">'+bolaObra(o)+esc(o[5])+'</span><h2 style="margin-top:8px">Trabalho '+o[0]+'</h2>'+
     (o[10]?'<div class="prot" style="margin:8px 0"><div class="n">Nº da OS/SOB</div><b>'+esc(o[10])+'</b><div class="acoes"><button onclick="copiar(\''+esc(o[10])+'\')">Copiar</button></div></div>':lin('Nº da OS/SOB','não informado na base'))+lin('Município',o[3])+lin('Endereço',o[4])+lin('Cliente',o[6])+lin('Projeto',o[8])+
     pdfCaixa(o[0]);
   if(o[1]){
@@ -1137,7 +1138,11 @@ const COR=t=>/Religador/i.test(t)?'#c62828':/Fusivel/i.test(t)?'#ef8a00':/Faca|C
 // grade simples para achar rapido os pontos dentro da tela
 const GRADE={},CEL=0.02;
 D.equip.forEach(e=>{if(SE[e[0]])return;const k=Math.floor(e[1]/CEL)+'_'+Math.floor(e[2]/CEL);(GRADE[k]=GRADE[k]||[]).push(e)});
-const OBRAS_AT=D.obras.filter(o=>o[1]&&/^0[234]/.test(o[5]));
+// cor da obra pelo estado na base técnica Enel: 02 vistoria, 03 programada, 04 em execução
+const corObra=o=>({'02':'#1fb6ff','03':'#1f9d55','04':'#ffd600'})[String(o[5]||'').slice(0,2)]||'#9aa5b1';
+const bolaObra=o=>'<i class="bo" style="background:'+corObra(o)+'"></i>';
+// em execução por cima das programadas, e estas por cima das em vistoria
+const OBRAS_AT=D.obras.filter(o=>o[1]&&/^0[234]/.test(o[5])).sort((a,b)=>a[5]<b[5]?-1:a[5]>b[5]?1:0);
 const DB=new Promise(r=>{try{const q=indexedDB.open('tiles',1);q.onupgradeneeded=()=>q.result.createObjectStore('t');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 const FILA=[];let filaAtiva=0,carregando=0,parado=true;
 function guardaTile(url,k){if(FILA.length<400)FILA.push([url,k]);setTimeout(rodaFila,1500)}
@@ -1321,10 +1326,10 @@ const CamadaPontos=L.GridLayer.extend({createTile(c){
         ctx.strokeText(txt,p.x+8,p.y+4);ctx.fillText(txt,p.x+8,p.y+4)})}
   }
   const ro=z>=15?8:6;
-  noRetangulo(GOB,S,W,N,E,o=>{const p=xy(o[1],o[2]);ctx.beginPath();ctx.arc(p.x,p.y,ro,0,6.2832);ctx.fillStyle='#1f8a4c';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()});
+  noRetangulo(GOB,S,W,N,E,o=>{const p=xy(o[1],o[2]);ctx.beginPath();ctx.arc(p.x,p.y,ro+2,0,6.2832);ctx.fillStyle='rgba(12,18,24,.8)';ctx.fill();ctx.beginPath();ctx.arc(p.x,p.y,ro,0,6.2832);ctx.fillStyle=corObra(o);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()});
   return t;
 }});
-function popObra(o){return '<div class="pop"><b>Obra '+o[0]+'</b><br><small>'+esc(o[5])+' · '+esc(o[3])+'</small><br><small>'+esc(o[4])+'</small><div class="acoes"><button onclick="document.querySelector(\'nav button[data-a=obra]\').click();abrirObra(\''+o[0]+'\')">Ficha e PDF</button><a href="'+rota(o[1],o[2])+'" target="_blank">Rota</a><a href="'+rua(o[1],o[2])+'" target="_blank">Street View</a></div></div>'}
+function popObra(o){return '<div class="pop"><b>Obra '+o[0]+'</b><br><small>'+bolaObra(o)+esc(o[5])+' · '+esc(o[3])+'</small><br><small>'+esc(o[4])+'</small><div class="acoes"><button onclick="document.querySelector(\'nav button[data-a=obra]\').click();abrirObra(\''+o[0]+'\')">Ficha e PDF</button><a href="'+rota(o[1],o[2])+'" target="_blank">Rota</a><a href="'+rua(o[1],o[2])+'" target="_blank">Street View</a></div></div>'}
 function tocou(ev){
   const z=MAPA.getZoom();if(z<11)return;
   const pc=MAPA.latLngToContainerPoint(ev.latlng),lim=22;
@@ -1361,8 +1366,9 @@ function centraLivre(ll,z,anima){
   if(anima)MAPA.flyTo(alvo,z,{duration:1.1});else MAPA.setView(alvo,z,{animate:false});
 }
 function marca(la,lo,rot){
+  const ob=OB[(/^Obra (\d+)$/.exec(rot)||[])[1]];   // pino da obra na cor do estado dela
   iniciaMapa();seguir=false;if(destaque)destaque.remove();document.getElementById('bVolta').classList.add('on');
-  destaque=L.marker([la,lo],{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:'<div class="pino"><span></span></div>',iconSize:[0,0]})})
+  destaque=L.marker([la,lo],{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:'<div class="pino"><span'+(ob?' style="background:'+corObra(ob)+'"':'')+'></span></div>',iconSize:[0,0]})})
     .bindTooltip(esc(rot),{permanent:true,direction:'top',offset:[0,-16],className:'alvo'}).addTo(MAPA);
   centraLivre([la,lo],Math.max(MAPA.getZoom(),17),true);
 }
@@ -1442,12 +1448,12 @@ function obrasPerto(){
     const la=p.coords.latitude,lo=p.coords.longitude;
     const l=D.obras.filter(o=>o[1]).map(o=>[dist(la,lo,o[1],o[2]),o]).sort((a,c)=>a[0]-c[0]).slice(0,10);
     registra('obras perto',l.length);
-    R.innerHTML='<div class="card"><h3>As 10 obras mais perto de você</h3>'+l.map(([d,o])=>'<div class="item"><div class="c"><b>'+o[0]+'</b><small>'+esc(o[3])+' · '+esc(o[5])+'</small></div><span class="d">'+(d<1000?Math.round(d)+' m':(d/1000).toFixed(d<10000?1:0).replace('.',',')+' km')+'</span><button onclick="abrirObra(\''+o[0]+'\')">Abrir</button></div>').join('')+'</div>';
+    R.innerHTML='<div class="card"><h3>As 10 obras mais perto de você</h3>'+l.map(([d,o])=>'<div class="item"><div class="c"><b>'+o[0]+'</b><small>'+bolaObra(o)+esc(o[3])+' · '+esc(o[5])+'</small></div><span class="d">'+(d<1000?Math.round(d)+' m':(d/1000).toFixed(d<10000?1:0).replace('.',',')+' km')+'</span><button onclick="abrirObra(\''+o[0]+'\')">Abrir</button></div>').join('')+'</div>';
   },()=>{b.disabled=false;b.textContent='📍 Obras perto de mim';R.innerHTML='<div class="card">Não consegui sua posição. Confira se a localização do celular está ligada e se o app tem permissão.</div>'},
   {enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 // ===== CONTROLE DE ACESSO (usuário/senha + registro de uso na planilha Google) =====
-const API='https://script.google.com/macros/s/AKfycbzGxae_vJbcoPtywH2JH7ooD9LN3VmmQHMeryFhoF_gr-YmnDVQ__Wgmf-hIaRHC36xvA/exec',VERSAO='web-1.9.4',DIAS=7;
+const API='https://script.google.com/macros/s/AKfycbzGxae_vJbcoPtywH2JH7ooD9LN3VmmQHMeryFhoF_gr-YmnDVQ__Wgmf-hIaRHC36xvA/exec',VERSAO='web-1.9.5',DIAS=7;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const EH_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&'ontouchend' in document);
 let APARELHO=LS.get('aparelho',null);
