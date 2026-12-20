@@ -4,6 +4,16 @@
 (function () {
   var ocupado = false, t = 0;
 
+  // ícone e "instalar como app" de cada painel: a página de dentro vinha com o ícone do Localiza (20/12/2026)
+  (function () {
+    var m = /\/(geral|fechamento|acessos|emergencial)\.html/.exec(location.pathname); if (!m) return;
+    var b = '/painel-obras/icones/' + m[1] + '/', q = function (s) { return document.querySelector(s); };
+    var a = q('link[rel="apple-touch-icon"]'), i = q('link[rel="icon"]');
+    if (a) a.href = b + 'apple-touch-icon.png';
+    if (i) i.href = b + 'icon-192-v3.png';
+    if (m[1] !== 'emergencial' && !q('link[rel="manifest"]')) { var l = document.createElement('link'); l.rel = 'manifest'; l.href = b + 'manifest.webmanifest'; document.head.appendChild(l); }
+  })();
+
   function selo() {
     var s = document.getElementById('pxSelo'); if (!s || s.dataset.px) return;
     var f = document.querySelector('.frame') || document.body; s.dataset.px = '1'; s.classList.add('px-selo-topo');
