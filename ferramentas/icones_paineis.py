@@ -6,7 +6,7 @@ Este passo, rodado pelo workflow "Verificar e publicar" na cópia que vai para o
   geral.html       -> icones/geral/       (produtividade e acompanhamento: velocímetro)
   fechamento.html  -> icones/fechamento/  (faturamento e financeiro: moeda e seta subindo)
   acessos.html     -> icones/acessos/     (controle de acessos: emblema com selo de usuário)
-  emergencial.html -> icones/emergencial/ (manutenção emergencial: emblema com raio)
+  emergencial.html -> icones/emergencial/ (manutenção emergencial: placa de atenção com raio)
 Também põe o manifest (icones/<painel>/manifest.webmanifest), para o painel poder ser instalado como app
 no Android e no computador (Chrome/Edge), como o atalho do iPhone.
 Se o painel já estiver com o ícone certo, não muda nada.
