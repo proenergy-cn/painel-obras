@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.6.9-web';
+const VERSAO = '1.7.0-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -236,7 +236,7 @@ async function renderLista(){
   const itens = (await DB.all()).filter(f => !f.trocadaPor && (LIVRE || !f.pessoa || !EU || f.pessoa === EU)).sort((a,b) => b.atualizado - a.atualizado);
   const box = $('#lista'); box.innerHTML = '';
   pintarStatusSync();
-  const bt = $('#btnTodas'); if (bt) bt.hidden = !LIVRE;
+  const bt = $('#btnTodas'); if (bt) { bt.hidden = false; bt.textContent = LIVRE ? '📋 Todas as PRÉ APR' : '📋 PRÉ APR dos outros: ver e copiar'; }
   if (!itens.length) { $('#buscaBox').hidden = true; box.append(el('div',{class:'vazio'},'Nenhum formulário ainda. Toque em “Nova PRÉ APR”.')); return; }
   $('#buscaBox').hidden = !itens.length;
   for (const f of itens) {
@@ -247,7 +247,7 @@ async function renderLista(){
       el('div',{class:'t'}, (f.id ? 'ID ' + f.id + ' · ' : '') + (f.projeto ? 'Projeto ' + f.projeto : 'Sem nº de projeto') + (f.endereco ? ' · ' + f.endereco : '')),
       el('div',{class:'badge ' + (f.alteradoAposPDF ? 'pend' : f.enviado ? 'ok' : f.pdfPendente ? 'pend' : 'rasc')},
         (f.copiaDe ? '⚠ Cópia: alterada em dois aparelhos' + (f.copiaDe === true ? '' : ' (ID ' + f.copiaDe + ')') + ' · ' : '') + (f.alteradoAposPDF ? '✎ Alterado depois do PDF: gere o PDF de novo' : f.enviado ? '☁ Enviado ao Drive' + (f.correcoes ? ' · corrigido ' + f.correcoes + 'x' : '') : f.pdfPendente ? '⏳ PDF aguardando internet para enviar' : 'Rascunho')),
-      el('div',{class:'s'}, dataBR(f.data) + ' ' + (f.hora||'') + ' · ' + (f.resp_viab || 'sem responsável') + ' · ' + nf + ' anexo(s)'),
+      el('div',{class:'s'}, dataBR(f.data) + ' ' + (f.hora||'') + ' · ' + (f.resp_viab || 'sem responsável') + ' · ' + nf + ' anexo(s)' + (f.baseDe ? ' · feita a partir da ID ' + f.baseDe.id + (f.baseDe.resp ? ' (' + f.baseDe.resp + ')' : '') : '')),
       el('div',{class:'bts'},
         el('button',{onclick: () => abrir(f.uid)}, 'Abrir'),
         el('button',{class:'mesma-obra', onclick: async () => { atual = await novoForm(f); await salvarAgora(); renderForm(); mostrar('form');
@@ -264,21 +264,26 @@ function filtrarLista(){
   for (const i of itens) { const ok = qs.every(q => i.dataset.busca.indexOf(q) >= 0); i.hidden = !ok; if (ok) n++; }
   $('#statusBusca').textContent = !qs.length ? '' : n ? n + ' de ' + itens.length + ' PRÉ APR' + (itens.length === 1 ? '' : 's') : 'Nenhuma PRÉ APR encontrada com essa busca.';
 }
-// ---------------------------------------------------------------- todas as PRÉ APR (só usuários livres)
+// ---------------------------------------------------------------- todas as PRÉ APR (todos consultam e copiam; abrir e corrigir, só usuários livres)
 let TODAS = [], FILTRO_RESP = '';
 async function abrirTodas(){
   mostrar('todas'); $('#listaTodas').innerHTML = ''; $('#filtroTodas').innerHTML = '';
   $('#statusTodas').textContent = '⏳ Buscando no servidor…';
   try {
-    const r = await chamar('listar_todas');
+    let r, forms = [];
+    try { r = await chamar('copiar_listar'); forms = r.forms || []; }
+    catch (e) {      // servidor ainda sem a cópia (Sincronia antiga): o usuário livre segue como antes
+      if (!/ação desconhecida/.test(String(e && e.message))) throw e;
+      if (!LIVRE) throw new Error('O servidor ainda não foi atualizado para esta função. Avise o Mauricio');
+      r = await chamar('listar_todas');
+      try { forms = (await chamar('sync_todas')).itens || []; } catch (e2) { if (!/ação desconhecida/.test(String(e2 && e2.message))) throw e2; }
+    }
     TODAS = r.itens || [];
-    // formulários que já estão no servidor: dá para abrir e corrigir (os outros, só o PDF)
-    let forms = []; try { forms = (await chamar('sync_todas')).itens || []; } catch (e) { if (!/ação desconhecida/.test(String(e && e.message))) throw e; }
     const porId = {}; for (const x of forms) if (x.id && (!porId[x.id] || porId[x.id].atualizado < x.atualizado)) porId[x.id] = x;
     for (const t of TODAS) t.form = porId[t.id]; FILTRO_RESP = '';
     $('#statusTodas').textContent = '';
     pintarTodas();
-  } catch (e) { $('#statusTodas').textContent = '⚠ ' + (e.message || e) + '. Precisa de internet.'; }
+  } catch (e) { $('#statusTodas').textContent = '⚠ ' + (e.message || e) + (/servidor ainda/.test(String(e && e.message)) ? '.' : '. Precisa de internet.'); }
 }
 function pintarTodas(){
   const q = slug($('#buscaTodas').value || '');
@@ -300,11 +305,70 @@ function pintarTodas(){
       el('div',{class:'badge ' + (f.status === 'CORRIGIDO' ? 'pend' : 'ok')}, f.status === 'CORRIGIDO' ? '✎ Corrigido' + (f.correcoes ? ' ' + f.correcoes + 'x' : '') : '☁ Enviado'),
       el('div',{class:'s'}, (f.resp || 'sem responsável') + ' · APR ' + (f.data || '-') + ' · enviado ' + (f.enviado || '-')),
       el('div',{class:'bts'},
-        f.form ? el('button',{class:'primario', onclick: () => abrirDeTodas(f.form)}, 'Abrir e corrigir') : null,
-        f.url && !Android ? el('button',{class: f.form ? '' : 'primario', onclick: () => window.open(f.url, '_blank')}, 'Abrir PDF') : null),
-      f.form ? null : el('div',{class:'bts'}, el('button',{class:'primario', onclick: () => abrirDoPDF(f)}, 'Corrigir a partir do PDF'))));
+        LIVRE ? el('button',{class:'primario', onclick: () => f.form ? abrirDeTodas(f.form) : abrirDoPDF(f)}, f.form ? 'Abrir e corrigir' : 'Corrigir a partir do PDF') : null,
+        f.url ? el('button',{onclick: () => verPDF(f)}, 'Ver PDF') : null,
+        el('button',{class:'mesma-obra', onclick: () => confirmarCopia(f)}, '⧉ Fazer uma nova a partir desta'))));
   }
   if (itens.length > 300) box.append(el('div',{class:'vazio'}, 'Mostrando as 300 mais recentes. Use a busca para achar as outras.'));
+}
+
+// ---------------------------------------------------------------- nova PRÉ APR a partir da de outra pessoa
+// Só lê a original (servidor: ações "copiar_"). A nova é outro formulário, com outro ID, no nome de quem copiou.
+const NAO_COPIA = ['uid','id','criado','atualizado','data','hora','resp_viab','ass_viab','br0','ass_aprov','pdfNome','pdfB64','pdfPendente','enviado','linkDrive','correcoes','corrPDF',
+  'alteradoAposPDF','syncRev','syncHash','syncEm','pessoa','deOutro','trocadaPor','copiaDe','baseDe'];
+const erroModal = (tit, e) => abrirModal(el('div',{}, el('h3',{}, tit), el('p',{}, String(e && e.message || e)), el('div',{class:'bts'}, el('button',{class:'primario', onclick: fecharModal}, 'OK'))));
+async function baixarPDF(t, msg, acao){
+  let dado = '', n = 1;
+  for (let i = 0; i < n; i++) { const r = await chamar(acao, { id: t.id, parte: i }); n = r.partes; dado += r.dado; if (n > 1) msg.textContent = 'Baixando o PDF… ' + Math.round((i + 1) / n * 100) + '%'; }
+  return dado;
+}
+async function verPDF(t){
+  if (!Android) { window.open(t.url, '_blank'); return; }
+  const msg = el('span',{}, 'Baixando o PDF…'); abrirModal(el('div',{class:'progresso'}, el('div',{class:'spinner'}), msg));
+  try {
+    const uri = Android.pdfTemporario(await baixarPDF(t, msg, 'copiar_pdf'), t.pdf || 'PRE_APR_ID' + t.id + '.pdf'); if (!uri) throw new Error('Não consegui preparar o PDF.');
+    fecharModal(); Android.abrir(uri);
+  } catch (e) { erroModal('Não consegui abrir o PDF', e); }
+}
+function confirmarCopia(t){
+  if (!LIVRE && !DONO) { erroModal('Usuário sem permissão', 'Seu usuário não está na lista de responsáveis da PRÉ APR. Fale com o supervisor.'); return; }
+  abrirModal(el('div',{}, el('h3',{}, 'Nova PRÉ APR a partir da ID ' + t.id), el('p',{}, 'Vou criar outra, no seu nome e com ID novo, com tudo o que foi preenchido, as fotos e o croqui. A de ' + (t.resp || 'origem') + ' não muda.'),
+    el('div',{class:'bts'}, el('button',{class:'secundario', onclick: fecharModal}, 'Cancelar'), el('button',{class:'primario', onclick: () => copiarDeOutro(t)}, 'Criar a minha'))));
+}
+async function copiarDeOutro(t){
+  const msg = el('span',{}, 'Copiando a PRÉ APR…'); abrirModal(el('div',{class:'progresso'}, el('div',{class:'spinner'}), msg));
+  let nova, avisos = [];
+  try {
+    let o;
+    if (t.form) {
+      const quem = { uid: t.form.uid, pessoa: t.form.pessoa };
+      o = JSON.parse((await chamar('copiar_ler', quem)).form);
+      const refs = [...new Set(refsDe(o))], tem = {}; let feitas = 0;
+      await emParalelo(refs, async ref => {
+        let dado = '', n = 1;
+        for (let i = 0; i < n; i++) { const r = await chamar('copiar_anexo', Object.assign({ hash: ref.slice(4), parte: i }, quem)); n = r.partes; dado += r.dado; }
+        if ('anx:' + codigo(dado) !== ref) throw new Error('Uma das fotos chegou incompleta. Tente de novo.');
+        tem[ref] = dado; msg.textContent = 'Copiando fotos e croqui… ' + (++feitas) + ' de ' + refs.length;
+      });
+      for (const k of ANEXOS) o[k] = (o[k] || []).map(s => tem[s] || s);
+    } else {
+      const dado = await baixarPDF(t, msg, 'copiar_pdf'); msg.textContent = 'Lendo os campos e as fotos…';
+      const l = await lerPrePDF(await bytesDeURL('data:application/pdf;base64,' + dado)); o = l.f; avisos = l.avisos.filter(a => !/aprovador/.test(a));
+      if (String(o.id) !== String(t.id)) throw new Error('Este PDF não parece ser o da PRÉ APR ' + t.id + '.');
+      o._lvAuto = false;
+    }
+    nova = await novoForm();
+    for (const k of Object.keys(nova)) if (NAO_COPIA.indexOf(k) < 0) delete nova[k];
+    for (const k of Object.keys(o)) if (NAO_COPIA.indexOf(k) < 0) nova[k] = o[k];
+    for (const k of ANEXOS) nova[k] = nova[k] || [];
+    nova.resp_viab = nova.ass_viab = (LIVRE ? nomeDaLista(EU) : DONO) || nova.resp_viab;
+    nova.br0 = BR0S[nova.resp_viab] || '';
+    Object.assign(nova, FIXOS, { ass_aprov: '', baseDe: { id: String(t.id), resp: t.resp || '' } });
+    await DB.put(nova); await evento('copiou PRÉ', 'da ID ' + t.id + (t.resp ? ' de ' + t.resp : '') + (t.projeto ? ' · projeto ' + t.projeto : ''));
+  } catch (e) { erroModal('Não consegui copiar', e); return; }
+  atual = nova; renderForm(); mostrar('form');
+  abrirModal(el('div',{}, el('h3',{}, 'Sua PRÉ APR foi criada'), el('p',{}, 'Veio da ID ' + t.id + (t.resp ? ', de ' + t.resp : '') + '. Confira no local as respostas de Sim e Não, os riscos, as fotos e o croqui: eles são da PRÉ anterior. Escolha também o aprovador.'),
+    avisos.length ? el('ul',{}, avisos.map(a => el('li',{}, a))) : null, el('div',{class:'bts'}, el('button',{class:'primario', onclick: fecharModal}, 'Conferir'))));
 }
 
 // ---------------------------------------------------------------- formulário a partir do PDF (PRÉs antigas, só usuário livre)
@@ -1129,7 +1193,7 @@ async function acaoGerar(forcar){
     const bytes = await gerarPDF(atual);
     atual.alteradoAposPDF = false;
     atual.pdfB64 = b64(bytes); atual.pdfPendente = true; atual.enviado = false;
-    await evento(correcao ? 'corrigiu PDF' : 'gerou PDF', 'ID ' + atual.id + (atual.projeto ? ' · projeto ' + atual.projeto : '') + (correcao ? ' · correção ' + atual.correcoes + ' · data no PDF ' + dataBR(atual.data) + ' ' + atual.hora : ''));
+    await evento(correcao ? 'corrigiu PDF' : 'gerou PDF', 'ID ' + atual.id + (atual.projeto ? ' · projeto ' + atual.projeto : '') + (atual.baseDe ? ' · a partir da ID ' + atual.baseDe.id : '') + (correcao ? ' · correção ' + atual.correcoes + ' · data no PDF ' + dataBR(atual.data) + ' ' + atual.hora : ''));
     if (correcao) renderForm();
     const nome = 'PRE_APR_ID' + atual.id + '_' + (atual.projeto || 'SEM_PROJETO') + '_' + (atual.data || '').split('-').reverse().join('-') + '_' + (atual.hora || '').replace(':','h') + '.pdf';
     if (Android) {
