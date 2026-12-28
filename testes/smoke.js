@@ -152,6 +152,10 @@ async function testaPreApr(browser, base) {
   await page.fill('[data-req="alimentador"]', 'n/a');
   ok(await page.evaluate(() => obrigatorios(atual).some(o => o.k === 'alimentador')), 'Alimentador sem número não é aceito');
   await page.evaluate(() => { atual.descricao = 'TROCAR CRUZETA'; });
+  // o Rodrigo pode ser validador (28/12/2026) e nunca o próprio responsável
+  ok(await page.evaluate(() => { const v = r => { atual.resp_viab = r; const s = document.querySelector('[data-req="ass_aprov"]'); s._opcoes(); return [...s.options].some(o => o.value === 'RODRIGO CASTRO'); };
+    return v('NATANAEL SANTIAGO') && !v('RODRIGO CASTRO') && v('NATANAEL SANTIAGO'); }), 'validador: Rodrigo na lista, menos quando ele é o responsável');
+  await page.selectOption('[data-req="ass_aprov"]', 'RODRIGO CASTRO');
   await page.fill('[data-req="alimentador"]', 'cat01c6');
   await page.waitForFunction(() => /ok/.test(document.querySelector('#btnFaltam').textContent));
   // o PDF não baixa sozinho (desde a 1.5.0): só pelo botão "Baixar PDF" da tela de PDF pronto

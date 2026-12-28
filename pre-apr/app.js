@@ -1,6 +1,6 @@
 /* PRÉ APR – Proenergy · preenchimento do Anexo 1 Enel e geração do PDF no layout original */
 'use strict';
-const VERSAO = '1.7.0-web';
+const VERSAO = '1.7.1-web';
 const TOKEN = 'tp8MPncpsYXsDEGTNcsDjGQ7';      // igual ao do script da planilha Controle PRÉ APR
 const SERVIDOR_PADRAO = 'https://script.google.com/macros/s/AKfycbz1u2vr9KnoYabnb6GIZBokXFh9lrL-5tYW1-QF0-Rr-25ktVz91CIjYKYtYm4rGNw-gw/exec';                    // URL do App da Web (pode ser colada na engrenagem)
 
@@ -16,7 +16,7 @@ function aplicarBR0(){
   const v = BR0S[atual && atual.resp_viab]; if (!v) return;
   atual.br0 = v; const i = document.querySelector('[data-req="br0"]'); if (i) i.value = v;
 }
-const APROVADORES = ['FRANCINEUDO SILVA','PAULO ROBERTO','FRANCISCO VAGNER','JOSÉ CLEILTON','MAURICIO CASTRO','ROBSON LEITE','LUCIVAN FELIX'];
+const APROVADORES = ['FRANCINEUDO SILVA','PAULO ROBERTO','FRANCISCO VAGNER','JOSÉ CLEILTON','MAURICIO CASTRO','ROBSON LEITE','LUCIVAN FELIX','RODRIGO CASTRO'];
 const APROV_ANTIGOS = { 'FRANCINEUDO':'FRANCINEUDO SILVA','PAULO':'PAULO ROBERTO','WAGNER':'FRANCISCO VAGNER','FRANCISCO WAGNER':'FRANCISCO VAGNER','CLEILTON':'JOSÉ CLEILTON','MAURICIO':'MAURICIO CASTRO','ROBSON':'ROBSON LEITE','LUCIVAN':'LUCIVAN FELIX' };
 // nomes corrigidos no cadastro: o antigo (celular já configurado, rascunho, planilha) vale como o novo
 const RENOMEADOS = { 'ROBSON FLORENCIO': 'ROBSON LEITE', 'FRANCISCO WAGNER': 'FRANCISCO VAGNER' };
